@@ -188,6 +188,9 @@
                     <p class="mb-1 text-success fw-bold"><i class="fas fa-shield-alt me-1"></i> Comprobante Autorizado por ARCA / AFIP</p>
                     <p class="mb-0"><strong>CAE N°:</strong> {{ venta.cae }}</p>
                     <p class="mb-0"><strong>Fecha Vencimiento CAE:</strong> {{ venta.vencimiento_cae|date:"d/m/Y" }}</p>
+                    {% if qr_arca %}
+                    <img src="{{ qr_arca }}" alt="QR ARCA" style="width:120px;height:120px;margin-top:6px;">
+                    {% endif %}
                 </div>
             {% else %}
                 <div class="p-2 border rounded bg-light small text-muted">

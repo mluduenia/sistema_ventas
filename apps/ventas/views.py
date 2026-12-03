@@ -31,6 +31,7 @@ from django.views.decorators.http import require_POST
 # Apps locales
 from apps.configuracion.models import EmpresaConfig, Sucursal
 from apps.productos.models import Categoria, MovimientoStock, Producto
+from .arca_utils import establecer_condicion_receptor, generar_qr_arca
 from .models import (
     CajaTurno,
     Cliente,
@@ -836,11 +837,12 @@ def procesar_venta_ajax(request):
                     fecha_cbte=fecha_cbte,
                 )
 
+                # Obligatorio desde 1/12/2026: si no se puede informar, no se pide el CAE
+                establecer_condicion_receptor(wsfev1, cond_iva_receptor)
                 try:
-                    wsfev1.EstablecerCampoFactura("condicion_iva_receptor_id", str(cond_iva_receptor))
                     wsfev1.EstablecerCampoFactura("cancela_misma_moneda_ext", "N")
                 except Exception as e:
-                    logger.warning(f"No se pudo establecer condicion_iva_receptor_id: {e}")
+                    logger.warning(f"No se pudo establecer cancela_misma_moneda_ext: {e}")
 
                 if tipo_fiscal_tentativo != 11:
                     wsfev1.AgregarIva(5, float(imp_neto), float(imp_iva))
@@ -1339,7 +1341,7 @@ def comprobante_factura(request, venta_id):
     return render(
         request,
         "ventas/factura_imprimible.html",
-        {"venta": venta, "config": config},
+        {"venta": venta, "config": config, "qr_arca": generar_qr_arca(venta, config)},
     )
 
 
@@ -3410,9 +3412,10 @@ def facturar_venta_existente(request, venta_id):
             fecha_cbte=fecha_cbte,
         )
 
-        # Campos extra (algunos solo aplican para Factura A/B)
+        # Obligatorio desde 1/12/2026: si no se puede informar, no se pide el CAE
+        establecer_condicion_receptor(wsfev1, cond_iva_receptor)
+        # Campo extra (opcional)
         try:
-            wsfev1.EstablecerCampoFactura("condicion_iva_receptor_id", str(cond_iva_receptor))
             wsfev1.EstablecerCampoFactura("cancela_misma_moneda_ext", "N")
         except Exception as e:
             logger.warning(f"No pude setear campos extra: {e}")
@@ -4229,10 +4232,8 @@ def cerrar_precuenta_ajax(request, venta_id):
                     fecha_cbte=fecha_cbte,
                 )
                 
-                try:
-                    wsfev1.EstablecerCampoFactura("condicion_iva_receptor_id", str(cond_iva_receptor))
-                except Exception:
-                    pass
+                # Obligatorio desde 1/12/2026: si no se puede informar, no se pide el CAE
+                establecer_condicion_receptor(wsfev1, cond_iva_receptor)
                 
                 if tipo_comprobante_final != 11:
                     wsfev1.AgregarIva(5, float(imp_neto), float(imp_iva))
