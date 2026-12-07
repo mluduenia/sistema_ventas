@@ -1061,6 +1061,9 @@ def comprobante_ticket(request, venta_id):
     # 🔽 Generar el texto plano del ticket para ESC/POS
     ticket_texto = generar_ticket_texto(venta, config)
 
+    # QR de ARCA para la vista previa en pantalla (mismo criterio que el ticket impreso)
+    qr_arca = generar_qr_arca(venta, config) if getattr(config, 'imprimir_qr_ticket', False) else None
+
     return render(
         request,
         "ventas/ticket_imprimible.html",
@@ -1068,6 +1071,7 @@ def comprobante_ticket(request, venta_id):
             "venta": venta,
             "config": config,
             "ticket_texto": ticket_texto,
+            "qr_arca": qr_arca,
         },
     )
 
