@@ -31,7 +31,12 @@ from django.views.decorators.http import require_POST
 # Apps locales
 from apps.configuracion.models import EmpresaConfig, Sucursal
 from apps.productos.models import Categoria, MovimientoStock, Producto
-from .arca_utils import establecer_condicion_receptor, generar_qr_arca
+from .arca_utils import (
+    armar_url_qr_arca,
+    establecer_condicion_receptor,
+    generar_qr_arca,
+    validar_identificacion_consumidor_final,
+)
 from .models import (
     CajaTurno,
     Cliente,
@@ -601,6 +606,13 @@ def procesar_venta_ajax(request):
         if not cliente_obj and (es_remito or repartidor_obj):
             return JsonResponse({'status': 'error', 'message': 'Para enviar a reparto, tenés que cargar un cliente. A Consumidor Final solo se le puede vender al contado.'}, status=400)
 
+        # 7b. VALIDACIÓN ARCA: tope para consumidor final sin identificar
+        if accion_comprobante in ['TICKET', 'FACTURA'] and tipo_comprobante_final != 0:
+            _cfg_umbral = EmpresaConfig.objects.first()
+            msg_umbral = validar_identificacion_consumidor_final(total_venta, cliente_obj, _cfg_umbral)
+            if msg_umbral:
+                return JsonResponse({'status': 'error', 'codigo': 'UMBRAL_CF', 'message': msg_umbral}, status=400)
+
         # 8. Crear Registro de Venta
         if es_remito:
             saldo_pendiente = total_venta
@@ -1165,6 +1177,12 @@ def generar_ticket_texto(venta, config, ancho=48):
         if venta.vencimiento_cae:
             lineas.append(center(f"Venc. CAE: {venta.vencimiento_cae.strftime('%d/%m/%Y')}", ancho))
         lineas.append(center("Comprobante Autorizado por ARCA/AFIP", ancho))
+        # QR de verificación ARCA (solo si está activado en Configuración).
+        # El servicio de impresión convierte [QR:...] en el código QR real.
+        if getattr(config, 'imprimir_qr_ticket', False):
+            url_qr = armar_url_qr_arca(venta, config)
+            if url_qr:
+                lineas.append(f"\n[QR:{url_qr}]")
     else:
         lineas.append(center("* COMPROBANTE NO FISCAL *", ancho))
 
@@ -3302,6 +3320,13 @@ def facturar_venta_existente(request, venta_id):
         discrimina_iva = False
 
     # ============================================================
+    # TOPE DE IDENTIFICACIÓN DEL CONSUMIDOR FINAL
+    # ============================================================
+    msg_umbral = validar_identificacion_consumidor_final(venta.total, venta.cliente, config)
+    if msg_umbral:
+        return JsonResponse({'status': 'error', 'codigo': 'UMBRAL_CF', 'message': msg_umbral}, status=400)
+
+    # ============================================================
     # CONEXIÓN A ARCA/AFIP
     # ============================================================
     try:
@@ -4154,6 +4179,10 @@ def cerrar_precuenta_ajax(request, venta_id):
             if tipo_comprobante_seleccionado:
                 tipo_comprobante_final = int(tipo_comprobante_seleccionado)
                 discrimina_iva = tipo_comprobante_final in [1, 6]
+            
+            msg_umbral = validar_identificacion_consumidor_final(total_venta, cliente_obj, config)
+            if msg_umbral:
+                return JsonResponse({'status': 'error', 'codigo': 'UMBRAL_CF', 'message': msg_umbral}, status=400)
             
             if discrimina_iva and config:
                 alicuota = Decimal(str(config.alicuota_iva_default)) / Decimal('100')

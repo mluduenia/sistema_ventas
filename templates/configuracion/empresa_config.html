@@ -148,6 +148,20 @@
                             </div>
 
                             <div class="col-md-4">
+                                <label for="{{ form.umbral_identificacion_cf.id_for_label }}" class="form-label fw-bold small">{{ form.umbral_identificacion_cf.label }}</label>
+                                {{ form.umbral_identificacion_cf }}
+                                <small class="text-muted d-block mt-1">{{ form.umbral_identificacion_cf.help_text }}</small>
+                            </div>
+
+                            <div class="col-md-8">
+                                <div class="form-check form-switch mt-4">
+                                    {{ form.imprimir_qr_ticket }}
+                                    <label class="form-check-label fw-bold small" for="{{ form.imprimir_qr_ticket.id_for_label }}">{{ form.imprimir_qr_ticket.label }}</label>
+                                </div>
+                                <small class="text-muted d-block mt-1">{{ form.imprimir_qr_ticket.help_text }}</small>
+                            </div>
+
+                            <div class="col-md-4">
                                 <label for="{{ form.certificado_crt.id_for_label }}" class="form-label fw-bold small">{{ form.certificado_crt.label }}</label>
                                 {{ form.certificado_crt }}
                                 {% if config.certificado_crt %}

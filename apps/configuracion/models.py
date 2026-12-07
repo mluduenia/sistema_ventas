@@ -153,6 +153,23 @@ class EmpresaConfig(models.Model):
         help_text="Minutos antes de ponerse rojo (crítico)."
     )
 
+    # ============================================================
+    # ARCA: QR EN TICKET TÉRMICO Y TOPE DE IDENTIFICACIÓN
+    # ============================================================
+    imprimir_qr_ticket = models.BooleanField(
+        "Imprimir QR de ARCA en el ticket térmico",
+        default=False,
+        help_text="Agrega el QR de verificación de ARCA al pie del ticket de 80mm cuando el comprobante tiene CAE. "
+                  "Requiere el servicio de impresión actualizado."
+    )
+    umbral_identificacion_cf = models.DecimalField(
+        "Monto desde el cual se exige identificar al consumidor final ($)",
+        max_digits=14,
+        decimal_places=2,
+        default=10000000.00,
+        help_text="Desde este importe (inclusive) no se factura a un consumidor final sin DNI/CUIT. Según ARCA: $10.000.000."
+    )
+
     class Meta:
         verbose_name = 'Configuración de Empresa'
         verbose_name_plural = 'Configuraciones de Empresa'

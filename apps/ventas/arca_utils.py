@@ -12,6 +12,7 @@ import base64
 import io
 import json
 import logging
+from decimal import Decimal
 from datetime import timezone as dt_timezone
 
 logger = logging.getLogger(__name__)
@@ -100,3 +101,31 @@ def generar_qr_arca(venta, config):
     except Exception:
         logger.exception("No se pudo generar el QR de ARCA para la venta %s", getattr(venta, "id", "?"))
         return None
+
+
+def documento_identifica_receptor(cliente):
+    """True si el cliente tiene un DNI (8) o CUIT/CUIL (11) válido y no es todo ceros."""
+    if cliente is None:
+        return False
+    nro = str(getattr(cliente, "numero_documento", "") or "").replace("-", "").strip()
+    return nro.isdigit() and len(nro) in (8, 11) and set(nro) != {"0"}
+
+
+def validar_identificacion_consumidor_final(total, cliente, config):
+    """
+    Devuelve un mensaje de error (str) si la factura no puede emitirse porque el
+    importe alcanza el tope de ARCA y el receptor no está identificado.
+    Devuelve None si se puede emitir.
+    """
+    umbral = Decimal(str(getattr(config, "umbral_identificacion_cf", None) or 0))
+    if umbral <= 0:
+        return None
+    if Decimal(str(total)) < umbral:
+        return None
+    if documento_identifica_receptor(cliente):
+        return None
+    return (
+        f"Esta venta es de ${Decimal(str(total)):,.2f} y alcanza el tope de ${umbral:,.2f} "
+        "a partir del cual ARCA exige identificar al comprador. "
+        "Cargá un cliente con DNI o CUIT válido para poder facturar."
+    )

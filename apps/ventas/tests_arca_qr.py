@@ -90,3 +90,102 @@ class CondicionReceptorTests(SimpleTestCase):
             raise ValueError("x")
         with self.assertRaises(RuntimeError):
             establecer_condicion_receptor(SimpleNamespace(EstablecerCampoFactura=boom), 5)
+
+
+# ============================================================
+# Tope de identificación del consumidor final
+# ============================================================
+from decimal import Decimal  # noqa: E402
+
+from .arca_utils import (  # noqa: E402
+    documento_identifica_receptor,
+    validar_identificacion_consumidor_final,
+)
+
+
+def _cli(doc):
+    return SimpleNamespace(numero_documento=doc)
+
+
+class UmbralConsumidorFinalTests(SimpleTestCase):
+    cfg = SimpleNamespace(umbral_identificacion_cf=Decimal("10000000"))
+
+    def test_debajo_del_tope_se_puede_facturar_sin_identificar(self):
+        self.assertIsNone(validar_identificacion_consumidor_final(9999999.99, None, self.cfg))
+
+    def test_en_el_tope_exacto_exige_identificar(self):
+        self.assertIsNotNone(validar_identificacion_consumidor_final(10000000, None, self.cfg))
+
+    def test_sobre_el_tope_sin_cliente_exige_identificar(self):
+        msg = validar_identificacion_consumidor_final(Decimal("12500000.50"), None, self.cfg)
+        self.assertIn("12,500,000.50", msg)
+
+    def test_sobre_el_tope_con_dni_o_cuit_valido_pasa(self):
+        self.assertIsNone(validar_identificacion_consumidor_final(20000000, _cli("30123456"), self.cfg))
+        self.assertIsNone(validar_identificacion_consumidor_final(20000000, _cli("20-12345678-6"), self.cfg))
+
+    def test_documento_en_ceros_o_invalido_no_identifica(self):
+        for doc in ("00000000", "00000000000", "", None, "123", "ABC12345"):
+            self.assertFalse(documento_identifica_receptor(_cli(doc)), doc)
+
+    def test_umbral_cero_desactiva_la_validacion(self):
+        cfg = SimpleNamespace(umbral_identificacion_cf=Decimal("0"))
+        self.assertIsNone(validar_identificacion_consumidor_final(99999999, None, cfg))
+
+    def test_config_sin_el_campo_usa_sin_validar(self):
+        self.assertIsNone(validar_identificacion_consumidor_final(99999999, None, SimpleNamespace()))
+
+
+# ============================================================
+# QR en el ticket térmico
+# ============================================================
+class _Detalles:
+    def all(self):
+        return []
+
+
+class _VentaTicket(SimpleNamespace):
+    detalles = _Detalles()
+    es_nota_credito = False
+    es_remito = False
+    nombre_retiro = None
+    vendedor = None
+    cliente = None
+    monto_recibido = 0
+    vuelto = 0
+    estado = "COMPLETADO"
+
+    def get_tipo_comprobante_display(self):
+        return "Factura C"
+
+    def get_metodo_pago_display(self):
+        return "Efectivo"
+
+
+class TicketQrTests(SimpleTestCase):
+    def _venta(self, cae="86485571029156"):
+        return _VentaTicket(
+            id=7, cae=cae, numero_comprobante=11, tipo_comprobante=11, total=1500,
+            fecha=datetime(2026, 12, 7, 15, 0, tzinfo=dt_timezone.utc),
+            vencimiento_cae=None,
+        )
+
+    def _config(self, qr):
+        return SimpleNamespace(
+            nombre_fantasia="Negocio", razon_social="Negocio SA", cuit="20-12345678-6",
+            direccion="", telefono="", punto_de_venta=3, imprimir_qr_ticket=qr,
+        )
+
+    def test_con_toggle_activo_y_cae_agrega_marcador_qr(self):
+        from .views import generar_ticket_texto
+        texto = generar_ticket_texto(self._venta(), self._config(True))
+        self.assertIn("[QR:" + URL_QR_ARCA, texto)
+        self.assertIn("[BARCODE:0007]", texto)
+
+    def test_con_toggle_apagado_no_hay_qr(self):
+        from .views import generar_ticket_texto
+        self.assertNotIn("[QR:", generar_ticket_texto(self._venta(), self._config(False)))
+
+    def test_sin_cae_no_hay_qr_aunque_este_activo(self):
+        from .views import generar_ticket_texto
+        self.assertNotIn("[QR:", generar_ticket_texto(self._venta(cae=None), self._config(True)))
