@@ -37,6 +37,7 @@ from .arca_utils import (
     generar_qr_arca,
     validar_identificacion_consumidor_final,
 )
+from .ticket_utils import logo_marcador
 from .models import (
     CajaTurno,
     Cliente,
@@ -1104,13 +1105,14 @@ def generar_ticket_texto(venta, config, ancho=48):
     # ENCABEZADO
     # ============================================================
     nombre = config.nombre_fantasia or config.razon_social or "MI COMERCIO"
-    lineas.append(center(nombre.upper(), ancho))
-    lineas.append(center(f"CUIT: {config.cuit}", ancho))
-    if config.direccion:
-        lineas.append(center(config.direccion, ancho))
-    if config.telefono:
-        lineas.append(center(f"Tel: {config.telefono}", ancho))
-    lineas.append(linea())
+    # Logo arriba (opcional, se activa en Configuración): el servicio lo convierte en gráfico
+    if getattr(config, 'imprimir_logo_ticket', False):
+        marcador_logo = logo_marcador(config)
+        if marcador_logo:
+            lineas.append(marcador_logo)
+    # Nombre del negocio en grande: el servicio de impresión convierte [H1:...] a doble tamaño
+    nombre_grande = nombre.upper().replace('[', '(').replace(']', ')')
+    lineas.append(f"[H1:{nombre_grande}]")
 
     # ============================================================
     # DATOS DEL COMPROBANTE
@@ -1195,7 +1197,7 @@ def generar_ticket_texto(venta, config, ancho=48):
 
     # 🔽 CÓDIGO DE BARRAS (Para la precuenta/ticket)
     # Si el Flask lo tiene activado, saldrá el código de barras. Si no, lo ignora.
-    lineas.append(f"\n[BARCODE:{venta.id:04d}]\n")
+    # lineas.append(f"\n[BARCODE:{venta.id:04d}]\n")
 
     # ============================================================
     # ESPACIO EN BLANCO ANTES DEL CORTE

@@ -162,6 +162,12 @@ class EmpresaConfig(models.Model):
         help_text="Agrega el QR de verificación de ARCA al pie del ticket de 80mm cuando el comprobante tiene CAE. "
                   "Requiere el servicio de impresión actualizado."
     )
+    imprimir_logo_ticket = models.BooleanField(
+        "Imprimir el logo en el ticket térmico",
+        default=False,
+        help_text="Imprime el logo de la empresa arriba del ticket de 80mm (en blanco y negro). "
+                  "Requiere el servicio de impresión actualizado."
+    )
     umbral_identificacion_cf = models.DecimalField(
         "Monto desde el cual se exige identificar al consumidor final ($)",
         max_digits=14,

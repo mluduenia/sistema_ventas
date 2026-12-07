@@ -26,6 +26,7 @@ class EmpresaConfigForm(forms.ModelForm):
             'certificado_crt',
             'clave_privada_key',
             'imprimir_qr_ticket',
+            'imprimir_logo_ticket',
             'umbral_identificacion_cf',
         ]
         widgets = {
@@ -49,5 +50,6 @@ class EmpresaConfigForm(forms.ModelForm):
             'certificado_crt': forms.FileInput(attrs={'class': 'form-control'}),
             'clave_privada_key': forms.FileInput(attrs={'class': 'form-control'}),
             'imprimir_qr_ticket': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'imprimir_logo_ticket': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'umbral_identificacion_cf': forms.NumberInput(attrs={'class': 'form-control', 'min': 0, 'step': '0.01'}),
         }

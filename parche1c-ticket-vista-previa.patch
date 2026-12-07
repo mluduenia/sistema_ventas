@@ -1,0 +1,64 @@
+From db228f4e4eeecac2f82d17239bdcf29a7bbcdec2 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 7 Dec 2026 17:00:03 -0300
+Subject: [PATCH] Ticket 80mm: QR en la vista previa y un solo boton Imprimir
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_012U1zc4Nc624hw8M5nKmmgT
+---
+ apps/ventas/views.py                    | 4 ++++
+ templates/ventas/ticket_imprimible.html | 9 +++++----
+ 2 files changed, 9 insertions(+), 4 deletions(-)
+
+diff --git a/apps/ventas/views.py b/apps/ventas/views.py
+index 65d4b78..6d849d4 100644
+--- a/apps/ventas/views.py
++++ b/apps/ventas/views.py
+@@ -1061,6 +1061,9 @@ def comprobante_ticket(request, venta_id):
+     # 🔽 Generar el texto plano del ticket para ESC/POS
+     ticket_texto = generar_ticket_texto(venta, config)
+ 
++    # QR de ARCA para la vista previa en pantalla (mismo criterio que el ticket impreso)
++    qr_arca = generar_qr_arca(venta, config) if getattr(config, 'imprimir_qr_ticket', False) else None
++
+     return render(
+         request,
+         "ventas/ticket_imprimible.html",
+@@ -1068,6 +1071,7 @@ def comprobante_ticket(request, venta_id):
+             "venta": venta,
+             "config": config,
+             "ticket_texto": ticket_texto,
++            "qr_arca": qr_arca,
+         },
+     )
+ 
+diff --git a/templates/ventas/ticket_imprimible.html b/templates/ventas/ticket_imprimible.html
+index daba029..6dc0cbc 100644
+--- a/templates/ventas/ticket_imprimible.html
++++ b/templates/ventas/ticket_imprimible.html
+@@ -26,10 +26,6 @@
+             class="btn btn-success btn-lg me-2 fw-bold">
+         <i class="fas fa-print me-1"></i> Imprimir
+     </button>
+-    <button onclick="window.print()"
+-            class="btn btn-secondary btn-lg">
+-        <i class="fas fa-eye me-1"></i> Vista previa
+-    </button>
+ </div>
+ 
+ <!-- ===================================================== -->
+@@ -76,6 +72,11 @@
+             <strong>CAE: {{ venta.cae }}</strong><br>
+             Vencimiento CAE: {{ venta.vencimiento_cae|date:"d/m/Y" }}<br>
+             Comprobante Autorizado por ARCA/AFIP
++            {% if qr_arca %}
++            <div style="margin-top: 8px;">
++                <img src="{{ qr_arca }}" alt="QR ARCA" style="width: 150px; height: 150px;">
++            </div>
++            {% endif %}
+         {% else %}
+             * COMPROBANTE NO FISCAL *
+         {% endif %}
+-- 
+2.43.0
+
