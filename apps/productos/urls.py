@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views
+from . import views, views_listas
 
 app_name = 'productos'
 
@@ -21,6 +21,13 @@ urlpatterns = [
     path('proveedores/crear/', views.crear_proveedor, name='crear_proveedor'),
     path('proveedores/editar/<int:pk>/', views.editar_proveedor, name='editar_proveedor'),
     path('proveedores/eliminar/<int:pk>/', views.eliminar_proveedor, name='eliminar_proveedor'),
+
+    # Listas de precios (cartas)
+    path('listas-precio/', views_listas.lista_listas_precio, name='lista_listas_precio'),
+    path('listas-precio/crear/', views_listas.crear_lista_precio, name='crear_lista_precio'),
+    path('listas-precio/<int:pk>/editar/', views_listas.editar_lista_precio, name='editar_lista_precio'),
+    path('listas-precio/<int:pk>/eliminar/', views_listas.eliminar_lista_precio, name='eliminar_lista_precio'),
+    path('listas-precio/<int:pk>/precios/', views_listas.precios_lista, name='precios_lista'),
 
     # Stock
     path('stock/movimientos/', views.movimientos_stock_view, name='movimientos_stock'),

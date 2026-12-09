@@ -26,6 +26,7 @@ def modulos_activos(request):
                 'deposito': False,
                 'cuenta_corriente': True,
                 'multi_sucursal': False,
+                'salon': False,
             },
             'modo_negocio': 'LOCAL',
         }
@@ -38,6 +39,7 @@ def modulos_activos(request):
             'deposito': config.modulo_deposito,
             'cuenta_corriente': config.modulo_cuenta_corriente,
             'multi_sucursal': config.modulo_multi_sucursal,
+            'salon': config.modulo_salon,
         },
         'modo_negocio': config.modo_negocio,
     }

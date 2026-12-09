@@ -1,0 +1,89 @@
+{# Menú lateral (celular): mismos grupos y permisos que el de escritorio, en lista plana con títulos #}
+{% with u=request.user i=menu_item %}
+{% if u.is_authenticated %}
+<a href="{% url 'core:dashboard' %}" class="nav-link text-body py-2 {% if i == 'dashboard' %}active{% endif %}"><i class="fas fa-chart-line me-2"></i> Dashboard</a>
+{% endif %}
+{% if u.rol == 'repartidor' %}
+<a href="{% url 'ventas:mis_pedidos' %}" class="nav-link text-body py-2 {% if i == 'mis_pedidos' %}active{% endif %}"><i class="fas fa-shipping-fast me-2 text-warning"></i> Mis Pedidos</a>
+{% endif %}
+
+{% if u.rol != 'repartidor' and u.rol != 'deposito' %}
+<hr class="my-1 border-secondary opacity-25"><span class="small text-muted px-2">Ventas</span>
+{% if u.puede_vender or u.puede_cobrar %}{% if not modulos.salon or u.is_superuser or u.rol == 'admin' or u.rol == 'gerente' or u.rol == 'supervisor' %}
+<a href="{% url 'ventas:pos' %}" class="nav-link text-body py-2 {% if i == 'pos' %}active{% endif %}"><i class="fas fa-cash-register me-2"></i> Punto de Venta</a>
+{% endif %}{% endif %}
+{% if modulos.salon %}
+<a href="{% url 'ventas:salon' %}" class="nav-link text-body py-2 {% if i == 'salon' %}active{% endif %}"><i class="fas fa-utensils me-2"></i> Salón</a>
+{% endif %}
+            {% if modulos.salon and u.is_superuser or modulos.salon and u.rol == 'admin' or modulos.salon and u.rol == 'gerente' or modulos.salon and u.rol == 'supervisor' %}
+            <a href="{% url 'salon:estacion_impresion' %}" class="nav-link text-body py-2 {% if i == 'estacion' %}active{% endif %}"><i class="fas fa-print me-2"></i> Impresión de comandas</a>
+            {% endif %}
+<a href="{% url 'ventas:lista_ventas' %}" class="nav-link text-body py-2 {% if i == 'historial' %}active{% endif %}"><i class="fas fa-list-alt me-2"></i> Historial de Ventas</a>
+{% if u.puede_vender or u.puede_cobrar or u.puede_ver_todo %}
+<a href="{% url 'ventas:lista_clientes' %}" class="nav-link text-body py-2 {% if i == 'clientes' %}active{% endif %}"><i class="fas fa-users me-2"></i> Clientes</a>
+{% endif %}
+{% if modulos.cuenta_corriente and u.puede_cobrar or modulos.cuenta_corriente and u.puede_ver_todo %}
+<a href="{% url 'ventas:cuentas_corrientes' %}" class="nav-link text-body py-2 {% if i == 'cuentas' %}active{% endif %}"><i class="fas fa-hand-holding-usd me-2"></i> Cuentas Corrientes</a>
+{% endif %}
+{% if u.puede_cerrar_caja %}
+<a href="{% url 'ventas:cerrar_caja' %}" class="nav-link text-warning py-2 {% if i == 'caja' %}active{% endif %}"><i class="fas fa-calculator me-2"></i> Arqueo / Cerrar Turno</a>
+<a href="{% url 'ventas:lista_informes' %}" class="nav-link text-body py-2 {% if i == 'informes' %}active{% endif %}"><i class="fas fa-file-invoice me-2"></i> Informes X / Z</a>
+{% endif %}
+
+{% if modulos.reparto and u.puede_cobrar or modulos.reparto and u.puede_ver_todo or modulos.reparto and u.puede_gestionar_usuarios or modulos.reparto and u.rol == 'supervisor' %}
+<hr class="my-1 border-secondary opacity-25"><span class="small text-muted px-2">Reparto</span>
+{% if u.puede_cobrar or u.puede_ver_todo %}
+<a href="{% url 'ventas:remitos_pendientes' %}" class="nav-link text-body py-2 {% if i == 'remitos' %}active{% endif %}">
+    <i class="fas fa-file-invoice me-2 text-warning"></i> Remitos Pendientes
+    {% if cantidad_remitos_pendientes_global and cantidad_remitos_pendientes_global > 0 %}<span class="badge bg-danger ms-1">{{ cantidad_remitos_pendientes_global }}</span>{% endif %}
+</a>
+{% endif %}
+{% if u.puede_ver_todo %}
+<a href="{% url 'ventas:repartidores_con_deuda' %}" class="nav-link text-body py-2 {% if i == 'deuda' %}active{% endif %}"><i class="fas fa-hand-holding-usd me-2 text-danger"></i> Repartidores con Deuda</a>
+{% endif %}
+{% if u.puede_gestionar_usuarios or u.rol == 'supervisor' %}
+<a href="{% url 'ventas:lista_repartidores' %}" class="nav-link text-body py-2 {% if i == 'repartidores' %}active{% endif %}"><i class="fas fa-id-badge me-2"></i> Repartidores</a>
+{% endif %}
+{% endif %}
+{% endif %}
+
+{% if u.rol != 'repartidor' %}
+<hr class="my-1 border-secondary opacity-25"><span class="small text-muted px-2">Productos y Stock</span>
+<a href="{% url 'productos:lista_productos' %}" class="nav-link text-body py-2 {% if i == 'productos' %}active{% endif %}"><i class="fas fa-box me-2"></i> Productos / Existencias</a>
+<a href="{% url 'productos:movimientos_stock' %}" class="nav-link text-body py-2 {% if i == 'movimientos' %}active{% endif %}"><i class="fas fa-exchange-alt me-2"></i> Movimientos de Stock</a>
+<a href="{% url 'productos:alertas_vencimiento' %}" class="nav-link text-body py-2 {% if i == 'alertas' %}active{% endif %}"><i class="fas fa-exclamation-triangle me-2 text-danger"></i> Alertas de Vencimiento</a>
+{% if u.puede_gestionar_deposito %}
+<a href="{% url 'productos:lista_categorias' %}" class="nav-link text-body py-2 {% if i == 'categorias' %}active{% endif %}"><i class="fas fa-tags me-2"></i> Rubros / Categorías</a>
+<a href="{% url 'productos:lista_proveedores' %}" class="nav-link text-body py-2 {% if i == 'proveedores' %}active{% endif %}"><i class="fas fa-truck me-2"></i> Proveedores</a>
+{% if u.is_superuser or u.rol == 'admin' or u.rol == 'gerente' %}
+<a href="{% url 'productos:lista_listas_precio' %}" class="nav-link text-body py-2 {% if i == 'listas' %}active{% endif %}"><i class="fas fa-dollar-sign me-2"></i> Listas de Precios</a>
+{% endif %}
+{% endif %}
+{% endif %}
+
+{% if u.puede_ver_reportes %}
+<hr class="my-1 border-secondary opacity-25">
+<a href="{% url 'ventas:reportes' %}" class="nav-link text-body py-2 {% if i == 'reportes' %}active{% endif %}"><i class="fas fa-chart-bar me-2"></i> Reportes y Estadísticas</a>
+{% endif %}
+
+{% if u.puede_configurar or u.puede_gestionar_usuarios or u.rol == 'supervisor' %}
+<hr class="my-1 border-secondary opacity-25"><span class="small text-muted px-2">Administración</span>
+{% if u.puede_configurar %}
+<a href="{% url 'configuracion:configuracion_general' %}" class="nav-link text-body py-2 {% if i == 'empresa' %}active{% endif %}"><i class="fas fa-building me-2"></i> Datos de Empresa</a>
+<a href="{% url 'configuracion:modulos_negocio' %}" class="nav-link text-body py-2 {% if i == 'modulos' %}active{% endif %}"><i class="fas fa-sliders-h me-2"></i> Módulos de Negocio</a>
+{% endif %}
+{% if modulos.multi_sucursal and u.puede_gestionar_usuarios or modulos.multi_sucursal and u.rol == 'supervisor' %}
+<a href="{% url 'configuracion:lista_sucursales' %}" class="nav-link text-body py-2 {% if i == 'sucursales' %}active{% endif %}"><i class="fas fa-store me-2"></i> Sucursales</a>
+{% endif %}
+{% if modulos.salon and u.is_superuser or modulos.salon and u.rol == 'admin' or modulos.salon and u.rol == 'gerente' %}
+<a href="{% url 'salon:administrar' %}" class="nav-link text-body py-2 {% if i == 'salones' %}active{% endif %}"><i class="fas fa-chair me-2"></i> Salones y Mesas</a>
+{% endif %}
+{% if u.puede_gestionar_usuarios %}
+<a href="{% url 'usuarios:lista_usuarios' %}" class="nav-link text-body py-2 {% if i == 'usuarios' %}active{% endif %}"><i class="fas fa-users-cog me-2"></i> Usuarios / Personal</a>
+{% endif %}
+{% if u.puede_configurar %}
+<a href="{% url 'configuracion:lista_impresoras' %}" class="nav-link text-body py-2 {% if i == 'impresoras' %}active{% endif %}"><i class="fas fa-print me-2"></i> Impresoras</a>
+<a href="{% url 'configuracion:auditoria' %}" class="nav-link text-body py-2 {% if i == 'auditoria' %}active{% endif %}"><i class="fas fa-history me-2"></i> Auditoría</a>
+{% endif %}
+{% endif %}
+{% endwith %}

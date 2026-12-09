@@ -6,6 +6,7 @@ app_name = 'ventas'
 urlpatterns = [
     path('historial/', views.lista_ventas_view, name='lista_ventas'),
     path('pos/', views.pos_view, name='pos'),
+    path('salon/', views.salon_view, name='salon'),
     path('buscar-producto-ajax/', views.buscar_producto_ajax, name='buscar_producto_ajax'),
     path('procesar-venta-ajax/', views.procesar_venta_ajax, name='procesar_venta_ajax'),
     path('caja/abrir/', views.abrir_caja, name='abrir_caja'),

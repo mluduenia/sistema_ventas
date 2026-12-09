@@ -227,6 +227,27 @@
                                 </div>
                             </div>
 
+
+                            <!-- MÓDULO SALÓN (MESAS) -->
+                            <div class="col-md-12">
+                                <div class="border rounded p-3 h-100 border-primary border-2">
+                                    <div class="d-flex align-items-start gap-3">
+                                        <div class="form-check form-switch m-0 mt-1">
+                                            <input class="form-check-input" type="checkbox" role="switch"
+                                                   name="modulo_salon" id="mod_salon"
+                                                   {% if config.modulo_salon %}checked{% endif %}>
+                                        </div>
+                                        <div class="flex-grow-1">
+                                            <label class="fw-bold d-block mb-1" for="mod_salon">
+                                                🍽️ Salón (mesas)
+                                            </label>
+                                            <small class="text-muted">
+                                                Habilita el salón en Ventas: mesas, cuentas abiertas y atención por mozo.
+                                            </small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
 
                         <div class="d-flex justify-content-end gap-2 border-top pt-3">
@@ -259,6 +280,7 @@ document.addEventListener('DOMContentLoaded', function () {
         multi_sucursal: document.getElementById('mod_multi'),
         cocina: document.getElementById('mod_cocina'),
         kds: document.getElementById('mod_kds'),
+        salon: document.getElementById('mod_salon'),
     };
 
     const configKds = document.getElementById('config-kds');
@@ -293,17 +315,17 @@ document.addEventListener('DOMContentLoaded', function () {
         'LOCAL': {
             punto_venta: true, preventa: false, reparto: false,
             deposito: false, cuenta_corriente: true, multi_sucursal: false,
-            cocina: false, kds: false,
+            cocina: false, kds: false, salon: false,
         },
         'LOCAL_REPARTO': {
             punto_venta: true, preventa: true, reparto: true,
             deposito: true, cuenta_corriente: true, multi_sucursal: false,
-            cocina: false, kds: false,
+            cocina: false, kds: false, salon: false,
         },
         'SOLO_REPARTO': {
             punto_venta: false, preventa: true, reparto: true,
             deposito: true, cuenta_corriente: true, multi_sucursal: false,
-            cocina: false, kds: false,
+            cocina: false, kds: false, salon: false,
         },
     };
 

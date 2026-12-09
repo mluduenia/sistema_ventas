@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+
+{% block title %}Eliminar {{ que }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3">
+    <div class="row justify-content-center">
+        <div class="col-12 col-md-8 col-lg-6">
+            <div class="card border-0 shadow-sm border-start border-4 border-danger">
+                <div class="card-body">
+                    <h5 class="fw-bold mb-3"><i class="fas fa-trash text-danger me-2"></i> Eliminar {{ que }}</h5>
+                    <p class="mb-3"><strong>{{ objeto }}</strong></p>
+                    {% if bloqueo %}
+                    <div class="alert alert-warning">{{ bloqueo }}</div>
+                    <a href="{% url 'salon:administrar' %}" class="btn btn-secondary">Volver</a>
+                    {% else %}
+                    <p class="text-muted">Esta acción no se puede deshacer.</p>
+                    <form method="POST" class="d-flex gap-2">
+                        {% csrf_token %}
+                        <a href="{% url 'salon:administrar' %}" class="btn btn-secondary">Cancelar</a>
+                        <button type="submit" class="btn btn-danger fw-bold"><i class="fas fa-trash me-1"></i> Sí, eliminar</button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

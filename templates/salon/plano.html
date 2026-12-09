@@ -1,0 +1,263 @@
+{% extends 'base.html' %}
+
+{% block title %}Salón{% endblock %}
+
+{% block extra_css %}
+<style>
+    #plano-scroll { overflow-x: auto; border-radius: 12px; }
+    #canvas { position: relative; min-width: 720px; aspect-ratio: 16 / 10; border: 2px solid var(--bs-border-color); border-radius: 12px;
+              background-color: var(--bs-body-bg);
+              background-image: linear-gradient(var(--bs-border-color) 1px, transparent 1px), linear-gradient(90deg, var(--bs-border-color) 1px, transparent 1px);
+              background-size: 5% 8%; background-position: -1px -1px; }
+    #canvas.editando { border-color: var(--bs-primary); box-shadow: 0 0 0 3px rgba(13,110,253,.25); }
+    .mesa { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; justify-content: center;
+            text-align: center; text-decoration: none; color: inherit; border: 3px solid #198754; background: rgba(25,135,84,.12);
+            line-height: 1.1; user-select: none; transition: box-shadow .1s ease; overflow: hidden; }
+    .mesa:hover { color: inherit; box-shadow: 0 .3rem .8rem rgba(0,0,0,.25); z-index: 5; }
+    .mesa.cuadrada { border-radius: 12px; aspect-ratio: 1; }
+    .mesa.redonda { border-radius: 50%; aspect-ratio: 1; }
+    .mesa.rectangular { border-radius: 12px; aspect-ratio: 1.6; }
+    .mesa.ocupada  { border-color: #dc3545; background: rgba(220,53,69,.18); }
+    .mesa.precuenta { border-color: #fd7e14; background: rgba(253,126,20,.22); }
+    .mesa .m-nombre { font-weight: 700; font-size: .95rem; }
+    .mesa .m-info { font-size: .68rem; opacity: .85; }
+    .mesa .m-total { font-size: .75rem; font-weight: 700; color: #dc3545; }
+    .mesa .m-zona { position: absolute; top: 5px; left: 5px; width: 9px; height: 9px; border-radius: 50%; }
+    .editando .mesa { cursor: grab; touch-action: none; border-style: dashed; }
+    .editando .mesa.arrastrando { cursor: grabbing; z-index: 20; box-shadow: 0 .5rem 1rem rgba(0,0,0,.35); }
+    .mesa-card { display:block; text-decoration:none; color:inherit; border:2px solid #198754; border-radius:14px; padding:.75rem; min-height:96px; background:var(--bs-body-bg); }
+    .mesa-card.ocupada { border-color:#dc3545; background:rgba(220,53,69,.10); }
+    .mesa-card.precuenta { border-color:#fd7e14; background:rgba(253,126,20,.14); }
+    .mesa-card:hover { color: inherit; box-shadow: 0 .4rem .8rem rgba(0,0,0,.18); }
+    .mesa-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:.6rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3">
+
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <h4 class="fw-bold m-0"><i class="fas fa-utensils text-primary me-2"></i> Salón
+            {% if sucursal and sucursales|length > 1 %}<span class="text-muted fs-6">· {{ sucursal.nombre }}</span>{% endif %}
+        </h4>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            {% if total_mesas %}
+            <span class="small text-muted me-1">
+                <span class="badge bg-success">{{ total_mesas }}</span> mesas ·
+                <span class="badge bg-danger">{{ ocupadas }}</span> ocupadas
+            </span>
+            <div class="btn-group btn-group-sm" role="group" id="toggle-vista">
+                <button type="button" class="btn btn-outline-secondary" data-vista="plano"><i class="fas fa-border-all me-1"></i> Plano</button>
+                <button type="button" class="btn btn-outline-secondary" data-vista="lista"><i class="fas fa-list me-1"></i> Lista</button>
+            </div>
+            {% endif %}
+            {% if sucursales|length > 1 %}
+            <form method="get">
+                <select name="sucursal" class="form-select form-select-sm" onchange="this.form.submit()">
+                    {% for su in sucursales %}<option value="{{ su.id }}" {% if su.id == sucursal.id %}selected{% endif %}>{{ su.nombre }}</option>{% endfor %}
+                </select>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if messages %}
+        {% for message in messages %}
+        <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} py-2">{{ message }}</div>
+        {% endfor %}
+    {% endif %}
+
+    {% if precuentas %}
+    <div class="card border-warning shadow-sm mb-3">
+        <div class="card-header bg-warning-subtle fw-bold"><i class="fas fa-receipt me-2"></i> Precuentas para imprimir ({{ precuentas|length }})</div>
+        <ul class="list-group list-group-flush">
+            {% for p in precuentas %}
+            <li class="list-group-item d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <a href="{% url 'salon:mesa' p.cuenta.mesa_id %}" class="fw-bold text-decoration-none">{{ p.cuenta.mesa.etiqueta }}</a>
+                    <span class="text-muted small">· {{ p.cuenta.mesa.zona.salon.nombre }} · pedida hace {{ p.espera }} min</span>
+                    {% if p.cuenta.precuenta_impresa_en %}<span class="badge bg-success ms-1">impresa</span>{% endif %}
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="fw-bold">$ {{ p.total|floatformat:"2g" }}</span>
+                    <a href="{% url 'ventas:pos' %}?cuenta={{ p.cuenta.id }}" class="btn btn-success btn-sm fw-bold"><i class="fas fa-cash-register me-1"></i> Cobrar</a>
+                    <button type="button" class="btn btn-warning btn-sm fw-bold btn-imprimir-precuenta" data-id="{{ p.cuenta.id }}">
+                        <i class="fas fa-print me-1"></i> {% if p.cuenta.precuenta_impresa_en %}Reimprimir{% else %}Imprimir{% endif %}
+                    </button>
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+    {% if salon %}
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+        <ul class="nav nav-pills">
+            {% for s in salones %}
+            <li class="nav-item"><a class="nav-link py-1 {% if s.id == salon.id %}active{% endif %}" href="?sucursal={{ sucursal.id }}&salon={{ s.id }}">{{ s.nombre }}</a></li>
+            {% endfor %}
+        </ul>
+        <div class="d-flex align-items-center gap-2 flex-wrap small">
+            {% for z in zonas_leyenda %}<span><span class="d-inline-block rounded-circle me-1" style="width:10px;height:10px;background:{{ z.color }}"></span>{{ z.nombre }}</span>{% endfor %}
+            {% if puede_editar and mesas %}
+            <button type="button" class="btn btn-outline-primary btn-sm" id="btn-editar"><i class="fas fa-arrows-alt me-1"></i> Editar plano</button>
+            <button type="button" class="btn btn-primary btn-sm d-none" id="btn-guardar"><i class="fas fa-save me-1"></i> Guardar plano</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm d-none" id="btn-cancelar">Cancelar</button>
+            {% endif %}
+        </div>
+    </div>
+    <div id="aviso-editar" class="alert alert-primary py-2 small d-none"><i class="fas fa-hand-pointer me-1"></i> Arrastrá las mesas hasta donde están en el salón y tocá <strong>Guardar plano</strong>.</div>
+
+    {% if mesas %}
+    <div id="vista-plano"><div id="plano-scroll"><div id="canvas"></div></div></div>
+    <div id="vista-lista" class="d-none"></div>
+    {{ mesas|json_script:"mesas-data" }}
+    {% else %}
+    <div class="card border-0 shadow-sm"><div class="card-body text-center py-5">
+        <i class="fas fa-chair fa-3x text-primary mb-3"></i>
+        <h5 class="fw-bold">Este salón todavía no tiene mesas</h5>
+        <p class="text-muted mb-0">{% if puede_admin %}Cargalas en <strong>Administración → Salones y Mesas</strong>.{% else %}Pedile al administrador que cargue las mesas.{% endif %}</p>
+    </div></div>
+    {% endif %}
+    {% else %}
+    <div class="card border-0 shadow-sm">
+        <div class="card-body text-center py-5">
+            <i class="fas fa-utensils fa-3x text-primary mb-3"></i>
+            <h5 class="fw-bold">Todavía no hay mesas para mostrar</h5>
+            <p class="text-muted mb-0">
+                {% if puede_admin %}Cargá los salones, zonas y mesas en <strong>Administración → Salones y Mesas</strong>.
+                {% else %}Pedile al administrador que cargue los salones y mesas.{% endif %}
+            </p>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+(function () {
+    const CSRF = '{{ csrf_token }}';
+    const datos = document.getElementById('mesas-data');
+    const MESAS = datos ? JSON.parse(datos.textContent) : [];
+    const $ = id => document.getElementById(id);
+    const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const fmt = n => '$ ' + Number(n).toLocaleString('es-AR', {maximumFractionDigits: 0});
+    let editando = false, recargar = null;
+
+    // ------------------------------------------------------------ plano
+    function dibujarPlano() {
+        const canvas = $('canvas'); if (!canvas) return;
+        canvas.innerHTML = MESAS.map(m => `
+            <a href="${m.url}" class="mesa ${m.forma.toLowerCase()} ${m.estado}" data-id="${m.id}"
+               style="left:${m.x}%; top:${m.y}%; width:${m.ancho}%;" title="${esc(m.etiqueta)} · ${esc(m.zona)}">
+                <span class="m-zona" style="background:${m.color}"></span>
+                <span class="m-nombre">${esc(m.nombre)}</span>
+                ${m.estado === 'libre'
+                    ? `<span class="m-info"><i class="fas fa-user"></i> ${m.capacidad}</span>`
+                    : `<span class="m-total">${fmt(m.total)}</span><span class="m-info">${m.minutos} min</span>`}
+            </a>`).join('');
+        canvas.querySelectorAll('.mesa').forEach(engancharArrastre);
+    }
+
+    function engancharArrastre(el) {
+        let activo = false;
+        el.addEventListener('click', e => { if (editando) e.preventDefault(); });
+        el.addEventListener('pointerdown', e => {
+            if (!editando) return;
+            e.preventDefault(); activo = true; el.setPointerCapture(e.pointerId); el.classList.add('arrastrando');
+        });
+        el.addEventListener('pointermove', e => {
+            if (!activo) return;
+            const r = $('canvas').getBoundingClientRect();
+            const x = Math.min(98, Math.max(2, (e.clientX - r.left) / r.width * 100));
+            const y = Math.min(98, Math.max(2, (e.clientY - r.top) / r.height * 100));
+            el.style.left = (Math.round(x * 2) / 2) + '%'; el.style.top = (Math.round(y * 2) / 2) + '%';
+        });
+        const soltar = () => { activo = false; el.classList.remove('arrastrando'); };
+        el.addEventListener('pointerup', soltar); el.addEventListener('pointercancel', soltar);
+    }
+
+    function modoEdicion(on) {
+        editando = on;
+        $('canvas').classList.toggle('editando', on);
+        $('aviso-editar').classList.toggle('d-none', !on);
+        $('btn-editar').classList.toggle('d-none', on);
+        $('btn-guardar').classList.toggle('d-none', !on);
+        $('btn-cancelar').classList.toggle('d-none', !on);
+        if (on) { mostrarVista('plano', true); clearTimeout(recargar); }
+        else programarRecarga();
+    }
+
+    async function guardar() {
+        const mesas = [...document.querySelectorAll('#canvas .mesa')].map(el => ({
+            id: parseInt(el.dataset.id), x: parseFloat(el.style.left), y: parseFloat(el.style.top)}));
+        const b = $('btn-guardar'); b.disabled = true;
+        const r = await fetch("{% if salon %}{% url 'salon:plano_guardar' salon.id %}{% endif %}", {method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF}, body: JSON.stringify({mesas})});
+        const j = await r.json().catch(() => ({ok: false}));
+        if (!j.ok) { alert(j.error || 'No se pudo guardar el plano.'); b.disabled = false; return; }
+        location.reload();
+    }
+
+    // ------------------------------------------------------------ lista
+    function dibujarLista() {
+        const cont = $('vista-lista'); if (!cont) return;
+        const zonas = {};
+        MESAS.forEach(m => (zonas[m.zona] = zonas[m.zona] || []).push(m));
+        cont.innerHTML = Object.keys(zonas).map(z => `
+            <div class="card border-0 shadow-sm mb-3"><div class="card-body">
+                <div class="small fw-bold text-uppercase text-muted mb-2"><i class="fas fa-layer-group me-1"></i> ${esc(z)}</div>
+                <div class="mesa-grid">${zonas[z].map(m => `
+                    <a href="${m.url}" class="mesa-card ${m.estado}">
+                        <div class="d-flex justify-content-between"><span class="fw-bold">${esc(m.etiqueta)}</span><span class="small text-muted"><i class="fas fa-user"></i> ${m.capacidad}</span></div>
+                        ${m.estado === 'libre' ? '<div class="mt-2 small text-success fw-semibold">Libre</div>'
+                          : `${m.estado === 'precuenta' ? '<div class="small fw-bold text-warning-emphasis"><i class="fas fa-receipt me-1"></i>Pide la cuenta</div>' : ''}
+                             <div class="fw-bold text-danger mt-1">${fmt(m.total)}</div><div class="small text-muted">${m.minutos} min · ${m.comensales} pers.</div>`}
+                    </a>`).join('')}</div></div></div>`).join('');
+    }
+
+    // ------------------------------------------------------------ vistas
+    function mostrarVista(v, sinGuardar) {
+        if (!$('vista-plano')) return;
+        $('vista-plano').classList.toggle('d-none', v !== 'plano');
+        $('vista-lista').classList.toggle('d-none', v !== 'lista');
+        document.querySelectorAll('#toggle-vista button').forEach(b => b.classList.toggle('active', b.dataset.vista === v));
+        if (!sinGuardar) { try { localStorage.setItem('salon_vista', v); } catch (e) {} }
+    }
+    function programarRecarga() { clearTimeout(recargar); recargar = setTimeout(() => location.reload(), 15000); }
+
+    if (MESAS.length) {
+        dibujarPlano(); dibujarLista();
+        let v = null; try { v = localStorage.getItem('salon_vista'); } catch (e) {}
+        mostrarVista(v || (window.innerWidth < 768 ? 'lista' : 'plano'), true);
+        document.querySelectorAll('#toggle-vista button').forEach(b => b.addEventListener('click', () => mostrarVista(b.dataset.vista)));
+        const be = $('btn-editar');
+        if (be) { be.addEventListener('click', () => modoEdicion(true)); $('btn-guardar').addEventListener('click', guardar); $('btn-cancelar').addEventListener('click', () => location.reload()); }
+        programarRecarga();
+    }
+
+    // ------------------------------------------------------------ precuentas (cajero)
+    document.querySelectorAll('.btn-imprimir-precuenta').forEach(function (btn) {
+        btn.addEventListener('click', async function () {
+            const id = btn.dataset.id; btn.disabled = true;
+            try {
+                const r = await fetch('/salon/cuenta/' + id + '/precuenta/texto/'); const j = await r.json();
+                if (!j.ok) { alert(j.error || 'No se pudo armar la precuenta.'); btn.disabled = false; return; }
+                // 1) gestor de impresión de esta PC; 2) el del servidor; 3) página para imprimir con el navegador
+                try {
+                    const pr = await fetch('http://127.0.0.1:8085/print', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({contenido: j.texto, tipo: 'ticket', cortar: true, modo: 'texto'})});
+                    if (!pr.ok) throw new Error('local');
+                } catch (e) {
+                    const sv = await fetch('/salon/cuenta/' + id + '/precuenta/servidor/', {method: 'POST', headers: {'X-CSRFToken': CSRF}})
+                        .then(r => r.json()).catch(() => ({impresa: false}));
+                    if (!sv.impresa) window.open('/salon/cuenta/' + id + '/precuenta/pantalla/', '_blank');
+                }
+                await fetch('/salon/cuenta/' + id + '/precuenta/impresa/', {method: 'POST', headers: {'X-CSRFToken': CSRF}});
+                location.reload();
+            } catch (e) { alert('Error de conexión.'); btn.disabled = false; }
+        });
+    });
+})();
+</script>
+{% endblock %}

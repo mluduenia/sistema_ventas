@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ mesa.etiqueta }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3">
+    <div class="row justify-content-center">
+        <div class="col-12 col-md-6 col-lg-4">
+            <div class="card border-0 shadow-sm text-center">
+                <div class="card-body py-5">
+                    <i class="fas fa-chair fa-3x text-success mb-3"></i>
+                    <h4 class="fw-bold">{{ mesa.etiqueta }}</h4>
+                    <p class="text-muted">{{ mesa.zona.salon.nombre }} · {{ mesa.zona.nombre }} · capacidad {{ mesa.capacidad }}</p>
+                    <form method="post" class="d-grid gap-3">
+                        {% csrf_token %}
+                        <div>
+                            <label class="form-label small fw-bold" for="comensales">¿Cuántas personas?</label>
+                            <input type="number" name="comensales" id="comensales" class="form-control form-control-lg text-center"
+                                   value="{{ mesa.capacidad }}" min="1" max="99" autofocus>
+                        </div>
+                        <button type="submit" class="btn btn-success btn-lg fw-bold"><i class="fas fa-door-open me-2"></i> Abrir mesa</button>
+                        <a href="{% url 'ventas:salon' %}" class="btn btn-outline-secondary">Volver al salón</a>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

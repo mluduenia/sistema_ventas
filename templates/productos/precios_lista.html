@@ -1,0 +1,116 @@
+{% extends 'base.html' %}
+
+{% block title %}Precios de {{ lista.nombre }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3">
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <div>
+            <h4 class="fw-bold m-0"><i class="fas fa-dollar-sign text-primary me-2"></i> Precios: {{ lista.nombre }}</h4>
+            <small class="text-muted">{{ con_precio }} de {{ total }} productos tienen precio propio en esta lista. Los demás usan el precio base.</small>
+        </div>
+        <a href="{% url 'productos:lista_listas_precio' %}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-left me-1"></i> Volver a las listas</a>
+    </div>
+
+    {% if messages %}
+        {% for message in messages %}
+        <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} py-2">{{ message }}</div>
+        {% endfor %}
+    {% endif %}
+
+    <!-- Ajuste masivo -->
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body">
+            <form method="POST" class="row g-2 align-items-end" onsubmit="return confirm('Esto carga precios para TODOS los productos activos. ¿Continuar?');">
+                {% csrf_token %}
+                <input type="hidden" name="accion" value="ajuste">
+                <input type="hidden" name="volver" value="{{ querystring }}">
+                <div class="col-12 col-md-4">
+                    <label class="form-label fw-bold small mb-1">Cargar desde el precio base con un ajuste de (%)</label>
+                    <input type="number" name="porcentaje" step="0.01" min="-90" max="1000" value="0" class="form-control form-control-sm" required>
+                    <small class="text-muted">Ej: 10 = precio base +10%. Negativo para descuento.</small>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="sobrescribir" id="sobrescribir">
+                        <label class="form-check-label small" for="sobrescribir">También pisar los precios que ya cargué</label>
+                    </div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <button type="submit" class="btn btn-warning btn-sm fw-bold"><i class="fas fa-magic me-1"></i> Aplicar a todos los productos</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Búsqueda -->
+    <form method="GET" class="row g-2 mb-3">
+        <div class="col-12 col-md-5">
+            <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Buscar por nombre o código de barras...">
+        </div>
+        <div class="col-auto d-flex align-items-center">
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="sin_precio" value="1" id="sin_precio" {% if sin_precio %}checked{% endif %}>
+                <label class="form-check-label small" for="sin_precio">Solo los que no tienen precio en esta lista</label>
+            </div>
+        </div>
+        <div class="col-auto">
+            <button class="btn btn-primary btn-sm"><i class="fas fa-search me-1"></i> Buscar</button>
+        </div>
+    </form>
+
+    <!-- Grilla de precios -->
+    <form method="POST">
+        {% csrf_token %}
+        <input type="hidden" name="volver" value="{{ querystring }}">
+        <div class="card border-0 shadow-sm">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Producto</th>
+                            <th>Rubro</th>
+                            <th class="text-end">Precio base</th>
+                            <th style="width: 200px;">Precio en {{ lista.nombre }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for f in filas %}
+                        <tr>
+                            <td>{{ f.p.nombre }} {% if f.p.codigo_barra %}<small class="text-muted">· {{ f.p.codigo_barra }}</small>{% endif %}</td>
+                            <td class="small text-muted">{{ f.p.categoria.nombre|default:"—" }}</td>
+                            <td class="text-end">$ {{ f.p.precio_venta|floatformat:2 }}</td>
+                            <td>
+                                <div class="input-group input-group-sm">
+                                    <span class="input-group-text">$</span>
+                                    <input type="number" name="precio_{{ f.p.id }}" step="0.01" min="0"
+                                           value="{% if f.precio is not None %}{{ f.precio|stringformat:'s' }}{% endif %}"
+                                           class="form-control" placeholder="usa el base">
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="4" class="text-center text-muted py-4">No hay productos para mostrar.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="d-flex justify-content-between align-items-center mt-3 flex-wrap gap-2">
+            <div class="small text-muted">Dejá el casillero vacío para que el producto use el precio base.</div>
+            <button type="submit" class="btn btn-primary fw-bold"><i class="fas fa-save me-1"></i> Guardar los precios de esta página</button>
+        </div>
+    </form>
+
+    {% if page.has_other_pages %}
+    <nav class="mt-3">
+        <ul class="pagination pagination-sm justify-content-center">
+            {% if page.has_previous %}<li class="page-item"><a class="page-link" href="?{% if q %}q={{ q }}&{% endif %}{% if sin_precio %}sin_precio=1&{% endif %}page={{ page.previous_page_number }}">‹</a></li>{% endif %}
+            <li class="page-item disabled"><span class="page-link">Página {{ page.number }} de {{ page.paginator.num_pages }}</span></li>
+            {% if page.has_next %}<li class="page-item"><a class="page-link" href="?{% if q %}q={{ q }}&{% endif %}{% if sin_precio %}sin_precio=1&{% endif %}page={{ page.next_page_number }}">›</a></li>{% endif %}
+        </ul>
+    </nav>
+    <p class="text-center small text-muted">Guardá antes de cambiar de página: solo se guardan los precios de la página que estás viendo.</p>
+    {% endif %}
+</div>
+{% endblock %}

@@ -329,6 +329,7 @@ def modulos_negocio_view(request):
             config.modulo_deposito = request.POST.get('modulo_deposito') == 'on'
             config.modulo_cuenta_corriente = request.POST.get('modulo_cuenta_corriente') == 'on'
             config.modulo_multi_sucursal = request.POST.get('modulo_multi_sucursal') == 'on'
+            config.modulo_salon = request.POST.get('modulo_salon') == 'on'
 
             # 🔽 NUEVO: Módulo de Cocina y configuración de impresora
             config.modulo_cocina = request.POST.get('modulo_cocina') == 'on'
@@ -365,6 +366,7 @@ def modulos_negocio_view(request):
                 'cuenta_corriente': config.modulo_cuenta_corriente,
                 'multi_sucursal': config.modulo_multi_sucursal,
                 'cocina': config.modulo_cocina,  # 🔽 Agregado al log de auditoría
+                'salon': config.modulo_salon,
             },
         )
         messages.success(request, '✅ Configuración de módulos guardada.')

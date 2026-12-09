@@ -7,10 +7,18 @@
 {% endblock %}
 
 {% block content %}
+{% if cuenta_salon %}
+<div class="alert alert-warning d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div><i class="fas fa-chair me-2"></i> <strong>Cobrando {{ cuenta_salon.mesa }}</strong> · {{ cuenta_salon.salon }}
+        <span class="text-muted small ms-2">Los productos y precios son los de la cuenta de la mesa.</span></div>
+    <a href="{% url 'ventas:salon' %}" class="btn btn-sm btn-outline-secondary">Volver al salón sin cobrar</a>
+</div>
+{{ cuenta_salon|json_script:"cuenta-salon-data" }}
+{% endif %}
 <div class="row g-3">
     <!-- Columna Izquierda: Búsqueda y Carrito -->
     <div class="col-lg-7">
-        <div class="card mb-3">
+        <div class="card mb-3" id="card_busqueda">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <span class="fw-semibold text-secondary"><i class="fas fa-search me-2"></i> Búsqueda de Producto</span>
                 <button type="button" class="btn btn-sm btn-outline-primary fw-bold d-block d-md-none" id="btn_abrir_escaner">
@@ -252,10 +260,10 @@
             <p class="text-muted small text-center mb-3" id="texto_opciones_venta">Selecciona el tipo de comprobante o la acción deseada para este pedido:</p>
             <div class="d-grid gap-2" id="contenedor_botones_venta">
                 
-                {% if config.modulo_cocina %}
+                {% if config.modulo_cocina and not cuenta_salon %}
                     <!-- FLUJO TAKE AWAY / COCINA -->
                     <button type="button" class="btn btn-warning py-2 fw-semibold text-start px-3" id="btn_accion_precuenta">
-                        <i class="fas fa-receipt me-2"></i> 1. Generar Precuenta (Cocina)
+                        <i class="fas fa-receipt me-2"></i> 1. Generar Precuenta
                     </button>
                     <button type="button" class="btn btn-success py-2 fw-semibold text-start px-3 btn-accion-venta" data-accion="FACTURA">
                         <i class="fas fa-file-invoice-dollar me-2"></i> 2. Facturar Directo en ARCA / AFIP
@@ -335,6 +343,10 @@ document.addEventListener('DOMContentLoaded', function () {
     let html5QrcodeScanner = null;
     let precuentaPendienteId = null;
 
+    // Cobro de una mesa del Salón: el detalle viene de la cuenta y no se edita acá.
+    const CUENTA = document.getElementById('cuenta-salon-data')
+        ? JSON.parse(document.getElementById('cuenta-salon-data').textContent) : null;
+
     // Referencias
     const buscarInput = document.getElementById('buscar_input');
     const btnBuscar = document.getElementById('btn_buscar');
@@ -386,6 +398,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Persistencia
     function guardarEstadoPOS() {
+        if (CUENTA) return;
         if (carrito.length === 0) {
             localStorage.removeItem('pos_backup');
             return;
@@ -407,6 +420,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function restaurarEstadoPOS() {
+        if (CUENTA) return;
         const backup = localStorage.getItem('pos_backup');
         if (!backup) return;
         try {
@@ -442,6 +456,19 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
     restaurarEstadoPOS();
+
+    // En modo cobro de mesa: carrito = cuenta, sin búsqueda ni edición.
+    if (CUENTA) {
+        const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        carrito = CUENTA.items.map(i => ({id: i.id, nombre: esc(i.nombre), precio: i.precio, cantidad: i.cantidad}));
+        document.getElementById('card_busqueda').classList.add('d-none');
+        btnVaciar.classList.add('d-none');
+        if (inputNombreRetiro) inputNombreRetiro.value = CUENTA.mesa;
+        montoRecibidoInput.value = CUENTA.total.toFixed(2);
+        renderizarCarrito();
+        const bp = document.getElementById('btn_accion_precuenta');   // la precuenta de la mesa ya se pidió desde el salón
+        if (bp) bp.classList.add('d-none');
+    }
 
     const btnNuevoCliente = document.getElementById('btn_nuevo_cliente');
     if (btnNuevoCliente) {
@@ -636,6 +663,11 @@ document.addEventListener('DOMContentLoaded', function () {
         });
         totalDisplay.textContent = `$${total.toFixed(2)}`;
         calcularVuelto(total);
+        if (CUENTA) {
+            document.querySelectorAll('.input-cant').forEach(i => { i.disabled = true; });
+            document.querySelectorAll('.btn-del').forEach(b => b.classList.add('d-none'));
+            return;
+        }
         document.querySelectorAll('.input-cant').forEach(i => {
             i.addEventListener('change', function() {
                 const idx = parseInt(this.dataset.idx);
@@ -683,7 +715,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         {% if config.modulo_cocina %}
         const nombreRetiro = inputNombreRetiro ? inputNombreRetiro.value.trim() : '';
-        if (!nombreRetiro) {
+        if (!nombreRetiro && !CUENTA) {
             alert('⚠️ Por favor ingresá el nombre de quien retira el pedido (dato para la comanda de cocina).');
             if (inputNombreRetiro) inputNombreRetiro.focus();
             return;
@@ -727,7 +759,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // ============================================================
     // GENERAR PRECUENTA (BOTÓN EN EL MODAL)
     // ============================================================
-    {% if config.modulo_cocina %}
+    {% if config.modulo_cocina and not cuenta_salon %}
     const btnAccionPrecuenta = document.getElementById('btn_accion_precuenta');
     if (btnAccionPrecuenta) {
         btnAccionPrecuenta.addEventListener('click', async function() {
@@ -966,6 +998,7 @@ document.addEventListener('DOMContentLoaded', function () {
             nombre_retiro: nombreRetiro,
             items: carrito
         };
+        if (CUENTA) { payload.cuenta_salon_id = CUENTA.id; payload.cuenta_total = CUENTA.total; }
 
         btnAbrirOpciones.disabled = true;
         btnAbrirOpciones.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i> Procesando...';
@@ -1145,6 +1178,7 @@ document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('monto_recibido').value = '0.00';
         document.getElementById('vuelto_display').textContent = '$0.00';
         if (inputNombreRetiro) inputNombreRetiro.value = '';
+        if (CUENTA) { window.location.href = "{% url 'ventas:salon' %}"; return; }
         buscarInput.focus();
     });
 });

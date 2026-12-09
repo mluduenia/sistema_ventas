@@ -83,6 +83,7 @@ INSTALLED_APPS = [
     'apps.configuracion.apps.ConfiguracionConfig',
     'apps.ventas',
     'apps.alertas.apps.AlertasConfig',
+    'apps.salon.apps.SalonConfig',
 ]
 
 AUTH_USER_MODEL = 'usuarios.Usuario'
@@ -139,6 +140,7 @@ TEMPLATES = [
                 'apps.configuracion.context_processors.modulos_activos',
                 'apps.configuracion.context_processors.configuracion_global',
                 'apps.ventas.context_processors.remitos_pendientes_global',
+                'apps.core.menu.menu_activo',
             ],
         },
     },
@@ -213,6 +215,10 @@ MEDIA_ROOT = BASE_DIR / 'media'
 # OTROS
 # ============================================================
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# Gestor de impresión (80mm). Por defecto en el mismo equipo del servidor.
+# En Docker apunta al equipo anfitrión, ej: http://host.docker.internal:8085/print
+PRINT_SERVICE_URL = env('PRINT_SERVICE_URL', 'http://127.0.0.1:8085/print')
 
 LOGIN_URL = 'usuarios:login'
 LOGIN_REDIRECT_URL = 'core:dashboard'

@@ -3,7 +3,9 @@ import requests
 
 logger = logging.getLogger(__name__)
 
-FLASK_PRINT_URL = "http://127.0.0.1:8085/print"
+from django.conf import settings
+
+FLASK_PRINT_URL = getattr(settings, "PRINT_SERVICE_URL", "http://127.0.0.1:8085/print")
 
 
 def generar_comanda_cocina(venta, ancho=42):

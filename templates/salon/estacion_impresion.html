@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+{% block title %}Impresión de comandas{% endblock %}
+{% block content %}
+<div class="container-fluid py-3" style="max-width: 760px;">
+    <h4 class="fw-bold mb-1"><i class="fas fa-print text-primary me-2"></i> Impresión de comandas</h4>
+    <p class="text-muted">Dejá esta pantalla abierta en la PC que tiene la impresora. Elegí qué estaciones imprime esta PC; cada comanda que mande un mozo sale sola.</p>
+
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body">
+            <div class="fw-bold small mb-2">Estaciones de esta PC</div>
+            {% for e in estaciones %}
+            <div class="form-check form-switch">
+                <input class="form-check-input chk-est" type="checkbox" id="est_{{ e.clave_estacion }}" value="{{ e.clave_estacion }}">
+                <label class="form-check-label" for="est_{{ e.clave_estacion }}">{{ e.nombre }} <span class="text-muted small">({{ e.clave_estacion }})</span></label>
+            </div>
+            {% empty %}
+            <span class="text-muted small">No hay impresoras cargadas en Configuración → Impresoras.</span>
+            {% endfor %}
+            <div class="small text-muted mt-2">La elección queda guardada en este navegador.</div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-body fw-bold d-flex justify-content-between">
+            <span>Estado</span><span id="estado" class="badge bg-secondary">Sin estaciones elegidas</span>
+        </div>
+        <ul class="list-group list-group-flush" id="log"><li class="list-group-item text-muted small">Todavía no se imprimió nada en esta sesión.</li></ul>
+    </div>
+</div>
+
+<script>
+(function () {
+    const PRINT = 'http://127.0.0.1:8085/print', CSRF = '{{ csrf_token }}', KEY = 'estaciones_impresion';
+    const $ = id => document.getElementById(id);
+    let sel = []; try { sel = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) {}
+    document.querySelectorAll('.chk-est').forEach(c => {
+        c.checked = sel.includes(c.value);
+        c.addEventListener('change', () => {
+            sel = [...document.querySelectorAll('.chk-est:checked')].map(x => x.value);
+            try { localStorage.setItem(KEY, JSON.stringify(sel)); } catch (e) {}
+            estado();
+        });
+    });
+    function estado(ok, msg) {
+        const b = $('estado');
+        if (!sel.length) { b.className = 'badge bg-secondary'; b.textContent = 'Sin estaciones elegidas'; return; }
+        b.className = 'badge ' + (ok === false ? 'bg-danger' : 'bg-success'); b.textContent = msg || 'Escuchando…';
+    }
+    function log(t) {
+        const ul = $('log'); if (ul.children.length === 1 && ul.firstElementChild.classList.contains('text-muted')) ul.innerHTML = '';
+        const li = document.createElement('li'); li.className = 'list-group-item small'; li.textContent = new Date().toLocaleTimeString('es-AR') + ' · ' + t;
+        ul.prepend(li);
+    }
+    async function ciclo() {
+        if (!sel.length) return estado();
+        try {
+            const r = await fetch("{% url 'salon:cola_pendientes' %}?estaciones=" + encodeURIComponent(sel.join(',')));
+            const j = await r.json();
+            for (const t of (j.trabajos || [])) {
+                try {
+                    const p = await fetch(PRINT, {method: 'POST', headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({contenido: t.contenido, tipo: t.estacion, cortar: true, modo: 'texto'})});
+                    if (!p.ok) throw new Error('El servicio de impresión respondió ' + p.status);
+                    await fetch('/salon/impresion/' + t.id + '/marcar/', {method: 'POST', headers: {'X-CSRFToken': CSRF}});
+                    log('Impreso en «' + t.estacion + '»'); estado(true, 'Escuchando…');
+                } catch (e) { log('No se pudo imprimir en «' + t.estacion + '»: ' + e.message); estado(false, 'Sin servicio de impresión'); }
+            }
+            if (!(j.trabajos || []).length) estado(true, 'Escuchando…');
+        } catch (e) { estado(false, 'Sin conexión con el sistema'); }
+    }
+    estado(); ciclo(); setInterval(ciclo, 4000);
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,149 @@
+{# Menú lateral (escritorio). El grupo/ítem activo lo calcula apps/core/menu.py #}
+{% with u=request.user g=menu_grupo i=menu_item %}
+
+{# ---------- Dashboard ---------- #}
+{% if u.is_authenticated %}
+<a href="{% url 'core:dashboard' %}" class="nav-link text-white-50 d-flex align-items-center gap-2 py-2 px-3 rounded {% if i == 'dashboard' %}active text-white{% endif %}">
+    <i class="fas fa-chart-line w-20"></i> Dashboard
+</a>
+{% endif %}
+
+{# ---------- Repartidor ---------- #}
+{% if u.rol == 'repartidor' %}
+<a href="{% url 'ventas:mis_pedidos' %}" class="nav-link text-white-50 d-flex align-items-center gap-2 py-2 px-3 rounded {% if i == 'mis_pedidos' %}active text-white{% endif %}">
+    <i class="fas fa-shipping-fast text-warning w-20"></i> Mis Pedidos
+</a>
+{% endif %}
+
+{% if u.rol != 'repartidor' and u.rol != 'deposito' %}
+
+{# ---------- VENTAS ---------- #}
+<div class="nav-item">
+    <a class="nav-link text-white-50 d-flex align-items-center justify-content-between py-2 px-3 rounded {% if g == 'ventas' %}text-white{% endif %}"
+       href="#submenuVentas" role="button" aria-expanded="{% if g == 'ventas' %}true{% else %}false{% endif %}" aria-controls="submenuVentas">
+        <span class="d-flex align-items-center gap-2"><i class="fas fa-shopping-cart w-20"></i> Ventas</span>
+        <i class="fas fa-chevron-down small"></i>
+    </a>
+    <div class="collapse {% if g == 'ventas' %}show{% endif %}" id="submenuVentas">
+        <nav class="nav nav-pills flex-column ps-3 gap-1 mt-1">
+            {% if u.puede_vender or u.puede_cobrar %}{% if not modulos.salon or u.is_superuser or u.rol == 'admin' or u.rol == 'gerente' or u.rol == 'supervisor' %}
+            <a href="{% url 'ventas:pos' %}" class="nav-link text-white-50 py-1 px-3 rounded small {% if i == 'pos' %}active text-white{% endif %}"><i class="fas fa-cash-register me-2"></i> Punto de Venta</a>
+            {% endif %}{% endif %}
+            {% if modulos.salon %}
+            <a href="{% url 'ventas:salon' %}" class="nav-link text-white-50 py-1 px-3 rounded small {% if i == 'salon' %}active text-white{% endif %}"><i class="fas fa-utensils me-2"></i> Salón</a>
+            {% endif %}
+            {% if modulos.salon and u.is_superuser or modulos.salon and u.rol == 'admin' or modulos.salon and u.rol == 'gerente' or modulos.salon and u.rol == 'supervisor' %}
+            <a href="{% url 'salon:estacion_impresion' %}" class="nav-link text-white-50 py-1 px-3 rounded small {% if i == 'estacion' %}active text-white{% endif %}"><i class="fas fa-print me-2"></i> Impresión de comandas</a>
+            {% endif %}
+            <a href="{% url 'ventas:lista_ventas' %}" class="nav-link text-white-50 py-1 px-3 rounded small {% if i == 'historial' %}active text-white{% endif %}"><i class="fas fa-list-alt me-2"></i> Historial de Ventas</a>
+            {% if u.puede_vender or u.puede_cobrar or u.puede_ver_todo %}
+            <a href="{% url 'ventas:lista_clientes' %}" class="nav-link text-white-50 py-1 px-3 rounded small {% if i == 'clientes' %}active text-white{% endif %}"><i class="fas fa-users me-2"></i> Clientes</a>
+            {% endif %}
+            {% if modulos.cuenta_corriente and u.puede_cobrar or modulos.cuenta_corriente and u.puede_ver_todo %}
+            <a href="{% url 'ventas:cuentas_corrientes' %}" class="nav-link text-white-50 py-1 px-3 rounded small {% if i == 'cuentas' %}active text-white{% endif %}"><i class="fas fa-hand-holding-usd me-2"></i> Cuentas Corrientes</a>
+            {% endif %}
+            {% if u.puede_cerrar_caja %}
+            <hr class="my-1 border-secondary opacity-25">
+            <a href="{% url 'ventas:cerrar_caja' %}" class="nav-link text-warning py-1 px-3 rounded small {% if i == 'caja' %}active text-white{% endif %}"><i class="fas fa-calculator me-2"></i> Arqueo / Cerrar Turno</a>
+            <a href="{% url 'ventas:lista_informes' %}" class="nav-link text-white-50 py-1 px-3 rounded small {% if i == 'informes' %}active text-white{% endif %}"><i class="fas fa-file-invoice me-2"></i> Informes X / Z</a>
+            {% endif %}
+        </nav>
+    </div>
+</div>
+
+{# ---------- REPARTO ---------- #}
+{% if modulos.reparto and u.puede_cobrar or modulos.reparto and u.puede_ver_todo or modulos.reparto and u.puede_gestionar_usuarios or modulos.reparto and u.rol == 'supervisor' %}
+<div class="nav-item">
+    <a class="nav-link text-white-50 d-flex align-items-center justify-content-between py-2 px-3 rounded {% if g == 'reparto' %}text-white{% endif %}"
+       href="#submenuReparto" role="button" aria-expanded="{% if g == 'reparto' %}true{% else %}false{% endif %}" aria-controls="submenuReparto">
+        <span class="d-flex align-items-center gap-2"><i class="fas fa-motorcycle w-20"></i> Reparto
+            {% if cantidad_remitos_pendientes_global and cantidad_remitos_pendientes_global > 0 %}<span class="badge bg-danger">{{ cantidad_remitos_pendientes_global }}</span>{% endif %}
+        </span>
+        <i class="fas fa-chevron-down small"></i>
+    </a>
+    <div class="collapse {% if g == 'reparto' %}show{% endif %}" id="submenuReparto">
+        <nav class="nav nav-pills flex-column ps-3 gap-1 mt-1">
+            {% if u.puede_cobrar or u.puede_ver_todo %}
+            <a href="{% url 'ventas:remitos_pendientes' %}" class="nav-link text-white-50 py-1 px-3 rounded small {% if i == 'remitos' %}active text-white{% endif %}">
+                <i class="fas fa-file-invoice me-2 text-warning"></i> Remitos Pendientes
+                {% if cantidad_remitos_pendientes_global and cantidad_remitos_pendientes_global > 0 %}<span class="badge bg-danger ms-1">{{ cantidad_remitos_pendientes_global }}</span>{% endif %}
+            </a>
+            {% endif %}
+            {% if u.puede_ver_todo %}
+            <a href="{% url 'ventas:repartidores_con_deuda' %}" class="nav-link text-white-50 py-1 px-3 rounded small {% if i == 'deuda' %}active text-white{% endif %}"><i class="fas fa-hand-holding-usd me-2 text-danger"></i> Repartidores con Deuda</a>
+            {% endif %}
+            {% if u.puede_gestionar_usuarios or u.rol == 'supervisor' %}
+            <a href="{% url 'ventas:lista_repartidores' %}" class="nav-link text-white-50 py-1 px-3 rounded small {% if i == 'repartidores' %}active text-white{% endif %}"><i class="fas fa-id-badge me-2"></i> Repartidores</a>
+            {% endif %}
+        </nav>
+    </div>
+</div>
+{% endif %}
+
+{% endif %}
+
+{# ---------- PRODUCTOS Y STOCK ---------- #}
+{% if u.rol != 'repartidor' %}
+<div class="nav-item">
+    <a class="nav-link text-white-50 d-flex align-items-center justify-content-between py-2 px-3 rounded {% if g == 'productos' %}text-white{% endif %}"
+       href="#submenuStock" role="button" aria-expanded="{% if g == 'productos' %}true{% else %}false{% endif %}" aria-controls="submenuStock">
+        <span class="d-flex align-items-center gap-2"><i class="fas fa-boxes w-20"></i> Productos y Stock</span>
+        <i class="fas fa-chevron-down small"></i>
+    </a>
+    <div class="collapse {% if g == 'productos' %}show{% endif %}" id="submenuStock">
+        <nav class="nav nav-pills flex-column ps-3 gap-1 mt-1">
+            <a href="{% url 'productos:lista_productos' %}" class="nav-link text-white-50 py-1 px-3 rounded small {% if i == 'productos' %}active text-white{% endif %}"><i class="fas fa-box me-2"></i> Productos / Existencias</a>
+            <a href="{% url 'productos:movimientos_stock' %}" class="nav-link text-white-50 py-1 px-3 rounded small {% if i == 'movimientos' %}active text-white{% endif %}"><i class="fas fa-exchange-alt me-2"></i> Movimientos de Stock</a>
+            <a href="{% url 'productos:alertas_vencimiento' %}" class="nav-link text-white-50 py-1 px-3 rounded small {% if i == 'alertas' %}active text-white{% endif %}"><i class="fas fa-exclamation-triangle me-2 text-danger"></i> Alertas de Vencimiento</a>
+            {% if u.puede_gestionar_deposito %}
+            <a href="{% url 'productos:lista_categorias' %}" class="nav-link text-white-50 py-1 px-3 rounded small {% if i == 'categorias' %}active text-white{% endif %}"><i class="fas fa-tags me-2"></i> Rubros / Categorías</a>
+            <a href="{% url 'productos:lista_proveedores' %}" class="nav-link text-white-50 py-1 px-3 rounded small {% if i == 'proveedores' %}active text-white{% endif %}"><i class="fas fa-truck me-2"></i> Proveedores</a>
+            {% if u.is_superuser or u.rol == 'admin' or u.rol == 'gerente' %}
+            <a href="{% url 'productos:lista_listas_precio' %}" class="nav-link text-white-50 py-1 px-3 rounded small {% if i == 'listas' %}active text-white{% endif %}"><i class="fas fa-dollar-sign me-2"></i> Listas de Precios</a>
+            {% endif %}
+            {% endif %}
+        </nav>
+    </div>
+</div>
+{% endif %}
+
+{# ---------- REPORTES ---------- #}
+{% if u.puede_ver_reportes %}
+<a href="{% url 'ventas:reportes' %}" class="nav-link text-white-50 d-flex align-items-center gap-2 py-2 px-3 rounded {% if i == 'reportes' %}active text-white{% endif %}">
+    <i class="fas fa-chart-bar w-20"></i> Reportes / Stats
+</a>
+{% endif %}
+
+{# ---------- ADMINISTRACIÓN ---------- #}
+{% if u.puede_configurar or u.puede_gestionar_usuarios or u.rol == 'supervisor' %}
+<div class="nav-item">
+    <a class="nav-link text-white-50 d-flex align-items-center justify-content-between py-2 px-3 rounded {% if g == 'admin' %}text-white{% endif %}"
+       href="#submenuAdmin" role="button" aria-expanded="{% if g == 'admin' %}true{% else %}false{% endif %}" aria-controls="submenuAdmin">
+        <span class="d-flex align-items-center gap-2"><i class="fas fa-cog w-20"></i> Administración</span>
+        <i class="fas fa-chevron-down small"></i>
+    </a>
+    <div class="collapse {% if g == 'admin' %}show{% endif %}" id="submenuAdmin">
+        <nav class="nav nav-pills flex-column ps-3 gap-1 mt-1">
+            {% if u.puede_configurar %}
+            <a href="{% url 'configuracion:configuracion_general' %}" class="nav-link text-white-50 py-1 px-3 rounded small {% if i == 'empresa' %}active text-white{% endif %}"><i class="fas fa-building me-2"></i> Datos de Empresa</a>
+            <a href="{% url 'configuracion:modulos_negocio' %}" class="nav-link text-white-50 py-1 px-3 rounded small {% if i == 'modulos' %}active text-white{% endif %}"><i class="fas fa-sliders-h me-2"></i> Módulos de Negocio</a>
+            {% endif %}
+            {% if modulos.multi_sucursal and u.puede_gestionar_usuarios or modulos.multi_sucursal and u.rol == 'supervisor' %}
+            <a href="{% url 'configuracion:lista_sucursales' %}" class="nav-link text-white-50 py-1 px-3 rounded small {% if i == 'sucursales' %}active text-white{% endif %}"><i class="fas fa-store me-2"></i> Sucursales</a>
+            {% endif %}
+            {% if modulos.salon and u.is_superuser or modulos.salon and u.rol == 'admin' or modulos.salon and u.rol == 'gerente' %}
+            <a href="{% url 'salon:administrar' %}" class="nav-link text-white-50 py-1 px-3 rounded small {% if i == 'salones' %}active text-white{% endif %}"><i class="fas fa-chair me-2"></i> Salones y Mesas</a>
+            {% endif %}
+            {% if u.puede_gestionar_usuarios %}
+            <a href="{% url 'usuarios:lista_usuarios' %}" class="nav-link text-white-50 py-1 px-3 rounded small {% if i == 'usuarios' %}active text-white{% endif %}"><i class="fas fa-users-cog me-2"></i> Usuarios / Personal</a>
+            {% endif %}
+            {% if u.puede_configurar %}
+            <a href="{% url 'configuracion:lista_impresoras' %}" class="nav-link text-white-50 py-1 px-3 rounded small {% if i == 'impresoras' %}active text-white{% endif %}"><i class="fas fa-print me-2"></i> Impresoras</a>
+            <a href="{% url 'configuracion:auditoria' %}" class="nav-link text-white-50 py-1 px-3 rounded small {% if i == 'auditoria' %}active text-white{% endif %}"><i class="fas fa-history me-2"></i> Auditoría</a>
+            {% endif %}
+        </nav>
+    </div>
+</div>
+{% endif %}
+
+{% endwith %}

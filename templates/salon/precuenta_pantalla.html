@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block title %}Precuenta {{ cuenta.mesa.etiqueta }}{% endblock %}
+{% block content %}
+<div class="container py-3" style="max-width: 460px;">
+    <pre id="ticket" class="bg-white text-dark border p-3" style="font-size: 12px; line-height: 1.25;">{{ texto }}</pre>
+    <div class="d-flex gap-2">
+        <button class="btn btn-primary" onclick="window.print()"><i class="fas fa-print me-1"></i> Imprimir</button>
+        <a class="btn btn-outline-secondary" href="{% url 'salon:mesa' cuenta.mesa_id %}">Volver a la mesa</a>
+    </div>
+</div>
+{% endblock %}

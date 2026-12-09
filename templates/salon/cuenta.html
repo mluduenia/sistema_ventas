@@ -1,0 +1,269 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ mesa.etiqueta }} - Cuenta{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+        <h4 class="fw-bold m-0"><i class="fas fa-chair text-primary me-2"></i> {{ mesa.etiqueta }}</h4>
+        <span class="small text-muted">{{ mesa.zona.salon.nombre }} · {{ mesa.zona.nombre }} · {{ cuenta.comensales }} persona{{ cuenta.comensales|pluralize }} · abierta por {{ cuenta.abierta_por.username }}</span>
+    </div>
+    <a href="{% url 'ventas:salon' %}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-left me-1"></i> Volver al salón</a>
+</div>
+
+{% if messages %}
+    {% for message in messages %}
+    <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} py-2">{{ message }}</div>
+    {% endfor %}
+{% endif %}
+<div id="aviso" class="alert alert-danger py-2 d-none"></div>
+
+<div class="row g-3">
+    <!-- Columna izquierda: búsqueda y detalle (igual que el POS) -->
+    <div class="col-lg-7">
+        <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span class="fw-semibold text-secondary"><i class="fas fa-search me-2"></i> Búsqueda de Producto</span>
+            </div>
+            <div class="card-body">
+                <div class="position-relative">
+                    <div class="input-group">
+                        <input type="text" id="buscar_input" class="form-control form-control-lg" placeholder="Código de barra o nombre..." autocomplete="off" autofocus>
+                        <button class="btn btn-primary px-4" type="button" id="btn_buscar"><i class="fas fa-search me-1"></i> Buscar</button>
+                    </div>
+                    <div id="resultados_busqueda" class="list-group position-absolute w-100 shadow mt-1" style="z-index: 1050; display: none; max-height: 320px; overflow-y: auto;"></div>
+                </div>
+                {% if categorias or hay_sin_rubro %}
+                <div class="mt-3">
+                    <span class="small text-secondary fw-semibold d-block mb-1">Rubros</span>
+                    <div class="d-flex gap-1 flex-wrap" id="cats">
+                        {% for c in categorias %}<button type="button" class="btn btn-outline-primary btn-sm" data-cat="{{ c.id }}">{{ c.nombre }}</button>{% endfor %}
+                        {% if hay_sin_rubro %}<button type="button" class="btn btn-outline-secondary btn-sm" data-cat="sin">Sin rubro</button>{% endif %}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span class="fw-semibold text-secondary"><i class="fas fa-shopping-cart me-2"></i> Detalle de la Cuenta</span>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Producto</th>
+                                <th style="width: 100px;" class="text-center">Precio U.</th>
+                                <th style="width: 130px;" class="text-center">Cant.</th>
+                                <th style="width: 110px;" class="text-end">Subtotal</th>
+                                <th style="width: 70px;"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="carrito_body">
+                            <tr><td colspan="5" class="text-center text-muted py-5">Cargando…</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Columna derecha: totales y acciones -->
+    <div class="col-lg-5">
+        <div class="card mb-3">
+            <div class="card-body">
+                <div id="estado_precuenta" class="alert alert-warning py-2 small {% if cuenta.estado != 'PRECUENTA' %}d-none{% endif %}">
+                    <i class="fas fa-receipt me-1"></i>
+                    <span id="txt_precuenta">{% if cuenta.precuenta_impresa_en %}Precuenta impresa. Falta cobrar.{% else %}Precuenta pedida, esperando al cajero.{% endif %}</span>
+                </div>
+
+                <div class="p-3 bg-body-tertiary rounded mb-3 d-flex justify-content-between align-items-center">
+                    <span class="fs-5 fw-bold">TOTAL</span>
+                    <span id="total" class="fs-2 fw-bold text-success">$0.00</span>
+                </div>
+
+                <div class="d-grid gap-2">
+                    {% if puede_cobrar %}
+                    <a href="{% url 'ventas:pos' %}?cuenta={{ cuenta.id }}" class="btn btn-success btn-lg w-100 py-3 fw-bold shadow-sm" id="btn_cobrar">
+                        <i class="fas fa-cash-register me-2"></i> Cobrar mesa
+                    </a>
+                    {% endif %}
+                    {% if cocina %}
+                    <button type="button" class="btn btn-primary btn-lg fw-bold" id="btn_cocina">
+                        <i class="fas fa-fire-burner me-1"></i> Enviar a cocina <span class="badge bg-light text-primary ms-1" id="n_pend">0</span>
+                    </button>
+                    {% endif %}
+                    {% if cuenta.estado == 'ABIERTA' %}
+                    <form method="post" action="{% url 'salon:cuenta_pedir_precuenta' cuenta.id %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-warning fw-bold w-100"><i class="fas fa-receipt me-1"></i> Pedir precuenta</button>
+                    </form>
+                    {% else %}
+                    {% if puede_cobrar %}
+                    <button type="button" class="btn btn-warning fw-bold" id="btn_precuenta"><i class="fas fa-print me-1"></i> Imprimir precuenta</button>
+                    {% endif %}
+                    <form method="post" action="{% url 'salon:cuenta_reabrir' cuenta.id %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-outline-secondary btn-sm w-100">Cancelar pedido de precuenta</button>
+                    </form>
+                    {% endif %}
+                    <form method="post" action="{% url 'salon:cuenta_anular' cuenta.id %}" onsubmit="return confirm('¿Anular la cuenta y liberar la mesa?');">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-outline-danger btn-sm w-100"><i class="fas fa-ban me-1"></i> Anular cuenta / liberar mesa</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    const CUENTA = {{ cuenta.id }}, MESA = {{ mesa.id }};
+    const URL_AGREGAR = "{% url 'salon:cuenta_agregar' cuenta.id %}";
+    const URL_ESTADO  = "{% url 'salon:cuenta_estado' cuenta.id %}";
+    const URL_ITEM    = "{% url 'salon:cuenta_item' cuenta.id 0 %}".replace(/0\/$/, '');
+    const URL_PROD    = "{% url 'salon:productos_ajax' %}";
+    const CSRF = "{{ csrf_token }}";
+    const $ = id => document.getElementById(id);
+    const fmt = n => '$' + Number(n).toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const buscarInput = $('buscar_input'), resultados = $('resultados_busqueda');
+
+    function aviso(msg) { const a = $('aviso'); a.textContent = msg; a.classList.toggle('d-none', !msg); }
+
+    async function post(url, data) {
+        const r = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF}, body: JSON.stringify(data || {})});
+        const j = await r.json().catch(() => ({ok: false, error: 'Respuesta inválida del servidor.'}));
+        if (!j.ok) { aviso(j.error || 'No se pudo completar la acción.'); refrescar(); return null; }
+        aviso(''); return j.cuenta;
+    }
+
+    function pintar(c) {
+        $('total').textContent = fmt(c.total);
+        const np = $('n_pend'); if (np) { np.textContent = c.pendientes_cocina; $('btn_cocina').disabled = c.pendientes_cocina === 0; }
+        if (c.estado === 'PRECUENTA') $('txt_precuenta').textContent = c.precuenta_impresa ? 'Precuenta impresa. Falta cobrar.' : 'Precuenta pedida, esperando al cajero.';
+        const body = $('carrito_body');
+        if (!c.items.length) {
+            body.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-5"><i class="fas fa-shopping-bag fa-2x mb-2 opacity-25 d-block"></i>Todavía no hay pedidos. Buscá un producto para agregarlo.</td></tr>';
+            return;
+        }
+        body.innerHTML = c.items.map(i => `
+            <tr data-id="${i.id}">
+                <td><strong>${esc(i.producto)}</strong>${i.enviado ? ' <span class="badge bg-secondary" title="Ya salió a cocina">enviado</span>' : ''}
+                    ${i.nota ? `<div class="small text-muted fst-italic">${esc(i.nota)}</div>` : ''}</td>
+                <td class="text-center">${fmt(i.precio)}</td>
+                <td class="text-center">
+                    <div class="input-group input-group-sm justify-content-center flex-nowrap" style="width:120px;margin:0 auto;">
+                        <button class="btn btn-outline-secondary" data-acc="menos" type="button">−</button>
+                        <input type="number" class="form-control text-center input-cant" value="${i.cantidad}" min="1">
+                        <button class="btn btn-outline-secondary" data-acc="mas" type="button">+</button>
+                    </div>
+                </td>
+                <td class="text-end fw-bold">${fmt(i.subtotal)}</td>
+                <td class="text-center text-nowrap">
+                    <button class="btn btn-sm btn-link p-0 me-2" data-acc="nota" title="Aclaración"><i class="fas fa-pen"></i></button>
+                    <button class="btn btn-sm btn-link text-danger p-0" data-acc="quitar" title="Quitar"><i class="fas fa-times"></i></button>
+                </td>
+            </tr>`).join('');
+    }
+
+    async function refrescar() { const j = await fetch(URL_ESTADO).then(r => r.json()).catch(() => null); if (j && j.ok) pintar(j.cuenta); }
+
+    $('carrito_body').addEventListener('click', async e => {
+        const b = e.target.closest('button[data-acc]'); if (!b) return;
+        const id = b.closest('tr').dataset.id; let acc = b.dataset.acc, extra = {};
+        if (acc === 'nota') {
+            const actual = b.closest('tr').querySelector('.fst-italic');
+            const n = prompt('Aclaración para este pedido (ej: sin cebolla):', actual ? actual.textContent : '');
+            if (n === null) return; extra.nota = n;
+        }
+        const c = await post(URL_ITEM + id + '/', Object.assign({accion: acc}, extra)); if (c) pintar(c);
+    });
+    $('carrito_body').addEventListener('change', async e => {
+        if (!e.target.classList.contains('input-cant')) return;
+        const id = e.target.closest('tr').dataset.id;
+        const c = await post(URL_ITEM + id + '/', {accion: 'set', cantidad: parseInt(e.target.value)}); if (c) pintar(c);
+    });
+
+    // ---- búsqueda: igual que el POS (desde 1 letra, nombre o código) ----
+    function mostrarResultados(lista) {
+        resultados.innerHTML = '';
+        if (!lista.length) { resultados.innerHTML = '<div class="list-group-item text-muted small p-2">Sin resultados.</div>'; }
+        lista.forEach(p => {
+            const a = document.createElement('a'); a.href = '#';
+            a.className = 'list-group-item list-group-item-action d-flex justify-content-between align-items-center p-2';
+            a.innerHTML = `<div><strong class="d-block">${esc(p.nombre)}</strong>
+                <small class="text-secondary">Cod: ${esc(p.codigo || 'N/A')}</small><br>
+                ${p.stock > 0 ? `<span class="badge bg-success">Stock: ${p.stock}</span>` : '<span class="badge bg-danger">Sin stock</span>'}</div>
+                <span class="badge bg-success rounded-pill fs-6">${fmt(p.precio)}</span>`;
+            a.addEventListener('click', e => { e.preventDefault(); agregar(p); });
+            resultados.appendChild(a);
+        });
+        resultados.style.display = 'block';
+    }
+    async function buscar() {
+        const q = buscarInput.value.trim();
+        if (q.length < 1) { resultados.style.display = 'none'; return null; }
+        const j = await fetch(URL_PROD + '?mesa=' + MESA + '&term=' + encodeURIComponent(q)).then(r => r.json()).catch(() => ({productos: []}));
+        mostrarResultados(j.productos || []); return j.productos || [];
+    }
+    async function agregar(p) {
+        resultados.style.display = 'none'; buscarInput.value = '';
+        const c = await post(URL_AGREGAR, {producto_id: p.id, cantidad: 1}); if (c) pintar(c);
+        buscarInput.focus();
+    }
+    let t; buscarInput.addEventListener('input', () => { clearTimeout(t); t = setTimeout(buscar, 200); });
+    $('btn_buscar').addEventListener('click', buscar);
+    buscarInput.addEventListener('keydown', async e => {   // Enter con lector de código de barras: suma el producto exacto
+        if (e.key !== 'Enter') return; e.preventDefault();
+        const q = buscarInput.value.trim(); const lista = await buscar();
+        const exacto = (lista || []).find(p => p.codigo && p.codigo === q); if (exacto) agregar(exacto);
+    });
+    document.addEventListener('click', e => { if (!buscarInput.contains(e.target) && !resultados.contains(e.target)) resultados.style.display = 'none'; });
+
+    // ---- rubros (atajo extra para pedir sin tipear) ----
+    const cats = $('cats');
+    if (cats) cats.addEventListener('click', async e => {
+        const b = e.target.closest('button[data-cat]'); if (!b) return;
+        document.querySelectorAll('#cats .btn').forEach(x => { x.classList.remove('btn-primary', 'btn-secondary'); x.classList.add(x.dataset.cat === 'sin' ? 'btn-outline-secondary' : 'btn-outline-primary'); });
+        b.classList.remove('btn-outline-primary', 'btn-outline-secondary'); b.classList.add('btn-primary'); buscarInput.value = '';
+        const j = await fetch(URL_PROD + '?mesa=' + MESA + '&categoria=' + b.dataset.cat).then(r => r.json()).catch(() => ({productos: []}));
+        mostrarResultados(j.productos || []);
+    });
+
+    // ---- cocina y precuenta ----
+    const bc = $('btn_cocina');
+    if (bc) bc.addEventListener('click', async () => {
+        bc.disabled = true;
+        const r = await fetch("{% url 'salon:cuenta_enviar_cocina' cuenta.id %}", {method: 'POST', headers: {'X-CSRFToken': CSRF}});
+        const j = await r.json().catch(() => ({ok: false, error: 'Respuesta inválida.'}));
+        if (!j.ok) { aviso(j.error); bc.disabled = false; return; }
+        aviso(''); pintar(j.cuenta);
+    });
+    const bp = $('btn_precuenta');
+    if (bp) bp.addEventListener('click', async () => {
+        bp.disabled = true;
+        const r = await fetch("{% url 'salon:cuenta_precuenta_texto' cuenta.id %}"); const j = await r.json();
+        if (!j.ok) { aviso(j.error); bp.disabled = false; return; }
+        // 1) gestor de impresión de esta PC; 2) el del servidor; 3) página para imprimir con el navegador
+        try {
+            const pr = await fetch('http://127.0.0.1:8085/print', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({contenido: j.texto, tipo: 'ticket', cortar: true, modo: 'texto'})});
+            if (!pr.ok) throw new Error('local');
+        } catch (e) {
+            const sv = await fetch("{% url 'salon:cuenta_precuenta_servidor' cuenta.id %}", {method: 'POST', headers: {'X-CSRFToken': CSRF}})
+                .then(r => r.json()).catch(() => ({impresa: false}));
+            if (!sv.impresa) window.open("{% url 'salon:cuenta_precuenta_pantalla' cuenta.id %}", '_blank');
+        }
+        await fetch("{% url 'salon:cuenta_precuenta_impresa' cuenta.id %}", {method: 'POST', headers: {'X-CSRFToken': CSRF}});
+        $('txt_precuenta').textContent = 'Precuenta impresa. Falta cobrar.'; bp.disabled = false;
+    });
+
+    refrescar();
+    setInterval(refrescar, 20000);   // por si otro usuario carga algo en la misma mesa
+})();
+</script>
+{% endblock %}

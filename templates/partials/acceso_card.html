@@ -1,0 +1,18 @@
+<div class="col-6 col-md-4 col-lg-3 acceso-item{% if oculto %} oculto{% endif %}" data-clave="{{ a.clave }}">
+    <div class="position-relative h-100">
+        <div class="acc-tools">
+            <button type="button" class="btn btn-sm btn-light border py-0 px-1" data-acc="izq" title="Mover antes"><i class="fas fa-chevron-left"></i></button>
+            <button type="button" class="btn btn-sm btn-light border py-0 px-1" data-acc="der" title="Mover después"><i class="fas fa-chevron-right"></i></button>
+            <button type="button" class="btn btn-sm btn-light border py-0 px-1" data-acc="ojo" title="Ocultar / mostrar"><i class="fas fa-eye"></i></button>
+        </div>
+        <a href="{% url a.url %}" class="text-decoration-none">
+            <div class="card border-0 shadow-sm h-100 text-center card-acceso">
+                <div class="card-body p-4">
+                    <div class="icono-acceso bg-{{ a.color }} bg-opacity-10 text-{{ a.color }} mx-auto mb-3"><i class="fas {{ a.icono }}"></i></div>
+                    <h6 class="fw-bold mb-1 text-body">{{ a.titulo }}</h6>
+                    <small class="text-muted">{{ a.desc }}</small>
+                </div>
+            </div>
+        </a>
+    </div>
+</div>

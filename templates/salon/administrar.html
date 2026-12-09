@@ -1,0 +1,99 @@
+{% extends 'base.html' %}
+
+{% block title %}Salones y Mesas{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3">
+
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <h4 class="fw-bold m-0"><i class="fas fa-utensils text-primary me-2"></i> Salones, zonas y mesas</h4>
+        <div class="d-flex gap-2">
+            <a href="{% url 'ventas:salon' %}" class="btn btn-outline-secondary btn-sm">
+                <i class="fas fa-arrow-left me-1"></i> Volver al salón
+            </a>
+            <a href="{% url 'salon:crear_salon' %}{% if filtro %}?sucursal={{ filtro }}{% endif %}" class="btn btn-primary btn-sm fw-bold">
+                <i class="fas fa-plus me-1"></i> Nuevo salón
+            </a>
+        </div>
+    </div>
+
+    {% if sucursales|length > 1 %}
+    <form method="get" class="d-flex align-items-center gap-2 mb-3">
+        <label class="small fw-bold" for="f-suc">Sucursal:</label>
+        <select id="f-suc" name="sucursal" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+            <option value="">Todas</option>
+            {% for su in sucursales %}<option value="{{ su.id }}" {% if filtro == su.id|stringformat:'s' %}selected{% endif %}>{{ su.nombre }}</option>{% endfor %}
+        </select>
+    </form>
+    {% endif %}
+    {% if hay_sin_sucursal %}
+    <div class="alert alert-warning py-2">Hay salones sin sucursal asignada. Editalos para elegirla.</div>
+    {% endif %}
+
+    {% if messages %}
+        {% for message in messages %}
+        <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} py-2">{{ message }}</div>
+        {% endfor %}
+    {% endif %}
+
+    {% for item in salones %}
+    {% with s=item.salon %}
+    <div class="card border-0 shadow-sm mb-3 {% if not s.activo %}opacity-75{% endif %}">
+        <div class="card-header bg-body d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h5 class="fw-bold m-0">
+                <i class="fas fa-store me-2 text-primary"></i> {{ s.nombre }}
+                <span class="badge bg-primary-subtle text-primary-emphasis ms-2"><i class="fas fa-location-dot me-1"></i>{% if s.sucursal %}{{ s.sucursal.nombre }}{% else %}Sin sucursal{% endif %}</span>
+                {% if not s.activo %}<span class="badge bg-secondary ms-2">Inactivo</span>{% endif %}
+            </h5>
+            <div class="d-flex gap-1">
+                <a href="{% url 'salon:crear_zona' s.id %}" class="btn btn-outline-primary btn-sm"><i class="fas fa-plus me-1"></i> Zona</a>
+                <a href="{% url 'salon:editar_salon' s.id %}" class="btn btn-outline-secondary btn-sm" title="Editar salón"><i class="fas fa-pen"></i></a>
+                <a href="{% url 'salon:eliminar_salon' s.id %}" class="btn btn-outline-danger btn-sm" title="Eliminar salón"><i class="fas fa-trash"></i></a>
+            </div>
+        </div>
+        <div class="card-body">
+            {% for z in item.zonas %}
+            <div class="border rounded p-3 mb-2 {% if not z.zona.activa %}bg-body-tertiary{% endif %}">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                    <span class="fw-bold">
+                        <i class="fas fa-layer-group me-1 text-secondary"></i> {{ z.zona.nombre }}
+                        {% if not z.zona.activa %}<span class="badge bg-secondary ms-1">Inactiva</span>{% endif %}
+                    </span>
+                    <div class="d-flex gap-1">
+                        <a href="{% url 'salon:crear_mesa' z.zona.id %}" class="btn btn-outline-success btn-sm"><i class="fas fa-plus me-1"></i> Mesa</a>
+                        <a href="{% url 'salon:editar_zona' z.zona.id %}" class="btn btn-outline-secondary btn-sm" title="Editar zona"><i class="fas fa-pen"></i></a>
+                        <a href="{% url 'salon:eliminar_zona' z.zona.id %}" class="btn btn-outline-danger btn-sm" title="Eliminar zona"><i class="fas fa-trash"></i></a>
+                    </div>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    {% for m in z.mesas %}
+                    <div class="border rounded px-2 py-1 d-flex align-items-center gap-2 {% if not m.activa %}text-muted bg-body-tertiary{% endif %}">
+                        <span class="fw-semibold">{{ m.etiqueta }}</span>
+                        <span class="small text-muted"><i class="fas fa-user me-1"></i>{{ m.capacidad }}</span>
+                        <a href="{% url 'salon:editar_mesa' m.id %}" class="text-secondary" title="Editar"><i class="fas fa-pen small"></i></a>
+                        <a href="{% url 'salon:eliminar_mesa' m.id %}" class="text-danger" title="Eliminar"><i class="fas fa-times small"></i></a>
+                    </div>
+                    {% empty %}
+                    <span class="small text-muted">Sin mesas todavía.</span>
+                    {% endfor %}
+                </div>
+            </div>
+            {% empty %}
+            <p class="text-muted mb-0">Este salón no tiene zonas todavía. Usá el botón "+ Zona".</p>
+            {% endfor %}
+        </div>
+    </div>
+    {% endwith %}
+    {% empty %}
+    <div class="card border-0 shadow-sm">
+        <div class="card-body text-center py-5">
+            <i class="fas fa-store fa-3x text-primary mb-3"></i>
+            <h5 class="fw-bold">Todavía no cargaste ningún salón</h5>
+            <p class="text-muted">Primero un salón (por ejemplo "Salón Principal"), después sus zonas y por último las mesas.</p>
+            <a href="{% url 'salon:crear_salon' %}" class="btn btn-primary fw-bold"><i class="fas fa-plus me-1"></i> Crear el primer salón</a>
+        </div>
+    </div>
+    {% endfor %}
+
+</div>
+{% endblock %}

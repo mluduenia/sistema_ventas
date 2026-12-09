@@ -442,6 +442,8 @@ def procesar_venta_ajax(request):
             remito_ids = data.get('remito_ids', [])        
             direccion_entrega = data.get('direccion_entrega', '')    
             nombre_retiro = data.get('nombre_retiro', '').strip() # 🔽 CORREGIDO
+            cuenta_salon_id = data.get('cuenta_salon_id')
+            cuenta_total = data.get('cuenta_total')
         else:
             items_str = request.POST.get('items')
             if not items_str:
@@ -461,6 +463,16 @@ def procesar_venta_ajax(request):
             remito_ids = request.POST.getlist('remito_ids')
             direccion_entrega = request.POST.get('direccion_entrega', '')
             nombre_retiro = request.POST.get('nombre_retiro', '').strip() # 🔽 CORREGIDO
+            cuenta_salon_id = None
+            cuenta_total = None
+
+        # Cobro de una mesa del Salón: los ítems y precios salen de la cuenta, no del navegador.
+        cuenta_obj = None
+        if cuenta_salon_id:
+            from apps.salon.servicios import preparar_cobro_cuenta
+            cuenta_obj, items, error_cuenta = preparar_cobro_cuenta(request.user, cuenta_salon_id, cuenta_total)
+            if error_cuenta:
+                return JsonResponse({'status': 'error', 'message': error_cuenta}, status=400)
 
         if not items:
             return JsonResponse({'status': 'error', 'message': 'El carrito está vacío.'}, status=400)
@@ -571,6 +583,8 @@ def procesar_venta_ajax(request):
 
             if desde_remitos and 'precio' in item:
                 precio = Decimal(str(item['precio']))
+            elif cuenta_obj is not None and 'precio_salon' in item:
+                precio = Decimal(str(item['precio_salon']))
             else:
                 precio = Decimal(str(producto.precio_venta))
 
@@ -931,7 +945,13 @@ def procesar_venta_ajax(request):
         # 11. IMPRESIÓN AUTOMÁTICA EN COCINA (vía Flask local)
         # ============================================================
         resultado_cocina = None
-        if config and config.modulo_cocina:
+
+        # La mesa ya se cobró: se cierra la cuenta (las comandas salieron al pedir, no se repiten).
+        if cuenta_obj is not None:
+            from apps.salon.servicios import cerrar_cuenta_cobrada
+            cerrar_cuenta_cobrada(cuenta_obj, venta)
+
+        if config and config.modulo_cocina and cuenta_obj is None:
             try:
                 from .utils_impresion import enviar_comanda_cocina
                 resultado_cocina = enviar_comanda_cocina(venta)
@@ -1688,6 +1708,14 @@ def reportes_view(request):
 
 @login_required
 @solo_no_repartidor
+def salon_view(request):
+    """Salón (mesas): el plano vive en apps.salon; esta URL se mantiene por el menú."""
+    from apps.salon.views import plano
+    return plano(request)
+
+
+@login_required
+@solo_no_repartidor
 def pos_view(request):
     turno_activo = CajaTurno.objects.filter(
         vendedor=request.user, estado='ABIERTA'
@@ -1726,7 +1754,18 @@ def pos_view(request):
     cantidad_heredados = remitos_heredados.count()
     total_heredados = remitos_heredados.aggregate(t=Sum('total'))['t'] or Decimal('0.00')
 
+    # Cobro de una mesa del Salón: /ventas/pos/?cuenta=<id>
+    cuenta_salon = None
+    cuenta_param = request.GET.get('cuenta', '')
+    if cuenta_param.isdigit():
+        from apps.salon.servicios import datos_para_cobro
+        cuenta_salon, aviso_cuenta = datos_para_cobro(request.user, int(cuenta_param))
+        if aviso_cuenta:
+            messages.error(request, aviso_cuenta)
+            return redirect('ventas:salon')
+
     context = {
+        'cuenta_salon': cuenta_salon,
         'clientes': clientes,
         'repartidores': repartidores,
         'vendedores': vendedores,

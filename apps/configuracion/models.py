@@ -154,6 +154,15 @@ class EmpresaConfig(models.Model):
     )
 
     # ============================================================
+    # MÓDULO SALÓN (GASTRONOMÍA CON MESAS)
+    # ============================================================
+    modulo_salon = models.BooleanField(
+        "Módulo Salón (mesas)",
+        default=False,
+        help_text="Habilita el salón: mesas, cuentas abiertas y atención por mozo."
+    )
+
+    # ============================================================
     # ARCA: QR EN TICKET TÉRMICO Y TOPE DE IDENTIFICACIÓN
     # ============================================================
     imprimir_qr_ticket = models.BooleanField(
@@ -218,6 +227,7 @@ class EmpresaConfig(models.Model):
             self.modulo_multi_sucursal = False
             self.modulo_cocina = False
             self.modulo_kds = False
+            self.modulo_salon = False
         elif modo == 'LOCAL_REPARTO':
             self.modulo_punto_venta = True
             self.modulo_preventa = True
@@ -227,6 +237,7 @@ class EmpresaConfig(models.Model):
             self.modulo_multi_sucursal = False
             self.modulo_cocina = False
             self.modulo_kds = False
+            self.modulo_salon = False
         elif modo == 'SOLO_REPARTO':
             self.modulo_punto_venta = False
             self.modulo_preventa = True
@@ -236,6 +247,7 @@ class EmpresaConfig(models.Model):
             self.modulo_multi_sucursal = False
             self.modulo_cocina = False
             self.modulo_kds = False
+            self.modulo_salon = False
         else:
             # CUSTOM → no se toca nada
             return False

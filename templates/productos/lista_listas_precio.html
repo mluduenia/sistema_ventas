@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+
+{% block title %}Listas de Precios{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-3">
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <h4 class="fw-bold m-0"><i class="fas fa-tags text-primary me-2"></i> Listas de precios (cartas)</h4>
+        <a href="{% url 'productos:crear_lista_precio' %}" class="btn btn-success fw-bold">
+            <i class="fas fa-plus me-1"></i> Nueva lista
+        </a>
+    </div>
+
+    {% if messages %}
+        {% for message in messages %}
+        <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} py-2">{{ message }}</div>
+        {% endfor %}
+    {% endif %}
+
+    <p class="text-muted small">
+        Cada sucursal usa una lista (se elige en Configuración &gt; Sucursales). Si un producto no tiene precio en la lista,
+        se usa su precio base.
+    </p>
+
+    <div class="card border-0 shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Lista</th>
+                        <th>Precios cargados</th>
+                        <th>Sucursales que la usan</th>
+                        <th class="text-end" style="width: 180px;">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for l in listas %}
+                    <tr {% if not l.activa %}class="text-muted"{% endif %}>
+                        <td>
+                            <strong>{{ l.nombre }}</strong>
+                            {% if l.es_default %}<span class="badge bg-primary ms-1">Por defecto</span>{% endif %}
+                            {% if not l.activa %}<span class="badge bg-secondary ms-1">Inactiva</span>{% endif %}
+                            {% if l.descripcion %}<div class="small text-muted">{{ l.descripcion }}</div>{% endif %}
+                        </td>
+                        <td>{{ l.cant_precios }} <span class="text-muted small">de {{ total_productos }} productos</span></td>
+                        <td>
+                            {% for s in l.sucursales.all %}<span class="badge bg-light text-dark border me-1">{{ s.nombre }}</span>
+                            {% empty %}<span class="text-muted small">Ninguna</span>{% endfor %}
+                        </td>
+                        <td class="text-end">
+                            <a href="{% url 'productos:precios_lista' l.id %}" class="btn btn-sm btn-outline-primary" title="Cargar precios"><i class="fas fa-dollar-sign"></i> Precios</a>
+                            <a href="{% url 'productos:editar_lista_precio' l.id %}" class="btn btn-sm btn-outline-secondary" title="Editar"><i class="fas fa-pen"></i></a>
+                            <a href="{% url 'productos:eliminar_lista_precio' l.id %}" class="btn btn-sm btn-outline-danger" title="Eliminar"><i class="fas fa-trash"></i></a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="4" class="text-center text-muted py-4">Todavía no hay listas. Creá la primera con "Nueva lista".</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
