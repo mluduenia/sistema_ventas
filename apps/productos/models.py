@@ -38,9 +38,14 @@ class Proveedor(models.Model):
 
 
 class Producto(models.Model):
+    # (la estación de impresión se resuelve en estacion_comanda())
     codigo_barra = models.CharField(max_length=50, unique=True, blank=True, null=True)
     nombre = models.CharField(max_length=150)
     categoria = models.ForeignKey(Categoria, on_delete=models.SET_NULL, null=True, blank=True)
+    NO_IMPRIMIR = 'NINGUNA'
+    estacion_impresion = models.CharField(
+        "Impresora de comanda", max_length=50, blank=True, null=True,
+        help_text="Vacío: usa la del rubro. 'NINGUNA': no imprime comanda. Otro valor: clave de la impresora.")
     proveedor = models.ForeignKey(Proveedor, on_delete=models.SET_NULL, null=True, blank=True)
     precio_costo = models.DecimalField(max_digits=12, decimal_places=2, default=0.00)
     precio_venta = models.DecimalField(max_digits=12, decimal_places=2, default=0.00)
@@ -81,6 +86,17 @@ class Producto(models.Model):
     class Meta:
         verbose_name = 'Producto'
         verbose_name_plural = 'Productos'
+
+    def estacion_comanda(self):
+        """A qué impresora va la comanda de este producto (None = no se imprime).
+        Primero manda lo elegido en el producto; si no, el rubro; sin rubro va a 'comanda'."""
+        if self.estacion_impresion == self.NO_IMPRIMIR:
+            return None
+        if self.estacion_impresion:
+            return self.estacion_impresion
+        if not self.categoria_id:
+            return 'comanda'
+        return self.categoria.estacion_impresion or None
 
     def __str__(self):
         return f"{self.nombre} ({self.codigo_barra})"

@@ -16,6 +16,7 @@ class Usuario(AbstractUser):
         # ROLES OPERATIVOS
         # ============================================================
         ('vendedor', 'Vendedor'),
+        ('mozo', 'Mozo'),
         ('cajero', 'Cajero'),
         ('preventista', 'Preventista / Viajante'),
 

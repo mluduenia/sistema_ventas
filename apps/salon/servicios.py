@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from apps.productos.models import PrecioProducto
 
-ROLES_OPERATIVOS = ('admin', 'gerente', 'supervisor', 'vendedor', 'cajero', 'preventista')
+ROLES_OPERATIVOS = ('admin', 'gerente', 'supervisor', 'vendedor', 'mozo', 'cajero', 'preventista')
 
 
 def puede_operar(user):
@@ -14,6 +14,12 @@ def puede_operar(user):
 def puede_cobrar(user):
     """Cobrar mesas: solo quien puede cobrar en el POS (cajero y jerárquicos)."""
     return user.is_authenticated and bool(getattr(user, 'puede_cobrar', False))
+
+
+def cuenta_bloqueada_para(user, cuenta):
+    """Una vez impresa la precuenta, quien no cobra (mozo) no puede quitar, bajar ni anular nada:
+    el cliente ya tiene en mano ese total y lo que se cobra tiene que coincidir con él."""
+    return bool(cuenta.precuenta_impresa_en) and not puede_cobrar(user)
 
 
 def sucursal_de_mesa(mesa):
@@ -92,11 +98,9 @@ def texto_precuenta(cuenta, config, ancho=48):
 
 
 def estacion_de_producto(producto):
-    """Misma regla que el POS: sin categoría -> 'comanda'; categoría sin estación -> no se imprime."""
-    cat = producto.categoria
-    if not cat:
-        return 'comanda'
-    return getattr(cat, 'estacion_impresion', None) or None
+    """Impresora de la comanda: la elegida en el producto, si no la del rubro; sin rubro -> 'comanda'.
+    None = no se imprime."""
+    return producto.estacion_comanda()
 
 
 TITULOS_ESTACION = {'comanda': 'COMANDA DE COCINA', 'bebidas': 'BARRA / BEBIDAS', 'postres': 'POSTRES'}

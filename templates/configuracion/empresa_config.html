@@ -335,19 +335,23 @@ document.addEventListener('DOMContentLoaded', function () {
         const modoNuevo = selectAmbiente.value === 'PROD' ? 'PRODUCCION' : 'HOMOLOGACION';
 
         // Si venía en HOMO y ahora va a PROD → confirmar
-        if (modoInicial === 'HOMOLOGACION' && modoNuevo === 'PRODUCCION') {
-            const confirmar = confirm(
+        if (modoInicial === 'HOMOLOGACION' && modoNuevo === 'PRODUCCION' && !form.dataset.prodConfirmado) {
+            e.preventDefault();
+            confirmAsync(
                 '⚠️ Estás por activar el MODO PRODUCCIÓN.\n\n' +
                 'Asegurate de que:\n' +
                 '• El certificado de PRODUCCIÓN esté cargado y autorizado\n' +
                 '• El servicio ws_sr_constancia_inscripcion esté adherido en ARCA (no WSASS)\n' +
                 '• El servicio wsfe (facturación) esté autorizado también en producción\n\n' +
-                '¿Continuar?'
-            );
-            if (!confirmar) {
-                e.preventDefault();
-                return false;
-            }
+                '¿Continuar?',
+                {tipo: 'warning', textoAceptar: 'Sí, activar producción', titulo: 'Activar modo producción'}
+            ).then(function (ok) {
+                if (ok) {
+                    form.dataset.prodConfirmado = '1';
+                    form.requestSubmit ? form.requestSubmit() : form.submit();
+                }
+            });
+            return false;
         }
     });
 });

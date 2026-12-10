@@ -2,6 +2,12 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
+    <!-- App instalable (PWA) -->
+    <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="theme-color" content="#0d6efd">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <link rel="apple-touch-icon" href="/static/pwa/icon-192.png">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 
     <!-- Aplicar tema ANTES de pintar (evita flash) -->
@@ -449,7 +455,7 @@
         const disponible = await window.servicioImpresionDisponible();
 
         if (!disponible) {
-            if (confirm('⚠️ Servicio de impresión no disponible.\n\n¿Querés usar la impresión tradicional del navegador?')) {
+            if (await window.confirmAsync('⚠️ Servicio de impresión no disponible.\n\n¿Querés usar la impresión tradicional del navegador?', {tipo: 'primary', textoAceptar: 'Usar impresión del navegador'})) {
                 window.print();
             }
             return;
@@ -513,5 +519,9 @@
     });
 </script>
 {% endif %}
+{% load static %}
+<script>window.__alertaPropia = true;</script>
+<script>if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/sw.js', {scope: '/'}).catch(function () {}); }</script>
+<script src="{% static 'js/dialogos.js' %}"></script>
 </body>
 </html>

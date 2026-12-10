@@ -18,7 +18,9 @@
             {% if modulos.salon and u.is_superuser or modulos.salon and u.rol == 'admin' or modulos.salon and u.rol == 'gerente' or modulos.salon and u.rol == 'supervisor' %}
             <a href="{% url 'salon:estacion_impresion' %}" class="nav-link text-body py-2 {% if i == 'estacion' %}active{% endif %}"><i class="fas fa-print me-2"></i> Impresión de comandas</a>
             {% endif %}
+{% if u.rol != 'mozo' %}
 <a href="{% url 'ventas:lista_ventas' %}" class="nav-link text-body py-2 {% if i == 'historial' %}active{% endif %}"><i class="fas fa-list-alt me-2"></i> Historial de Ventas</a>
+{% endif %}
 {% if u.puede_vender or u.puede_cobrar or u.puede_ver_todo %}
 <a href="{% url 'ventas:lista_clientes' %}" class="nav-link text-body py-2 {% if i == 'clientes' %}active{% endif %}"><i class="fas fa-users me-2"></i> Clientes</a>
 {% endif %}

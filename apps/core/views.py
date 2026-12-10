@@ -28,6 +28,9 @@ def _accesos_base(rol, modulos):
         ]
         accesos = [a for a in accesos if a]
 
+    elif rol == 'mozo':
+        accesos = []
+
     elif rol == 'vendedor':
         accesos = [
             {'titulo': 'Punto de Venta', 'url': 'ventas:pos', 'icono': 'fa-cash-register', 'color': 'success', 'desc': 'Cobrar y facturar'} if modulos['punto_venta'] else None,
@@ -274,3 +277,49 @@ def accesos_guardar(request):
     ocultos = [c for c in d.get('ocultos', []) if c in validas]
     PreferenciaAccesos.objects.update_or_create(usuario=user, defaults={'orden': orden, 'ocultos': ocultos})
     return JsonResponse({'ok': True})
+
+
+# ============================================================
+# APP INSTALABLE (PWA)
+# ============================================================
+def manifest_pwa(request):
+    """Manifiesto para instalar el sistema como app (ventana propia, sin barra del navegador)."""
+    from django.http import JsonResponse
+    from django.templatetags.static import static
+    from apps.configuracion.models import EmpresaConfig
+    cfg = EmpresaConfig.objects.first()
+    nombre = (cfg.nombre_fantasia if cfg and cfg.nombre_fantasia else None) or 'Sistema de Ventas'
+    datos = {
+        'name': nombre,
+        'short_name': nombre[:12],
+        'description': 'Punto de venta y gestión',
+        'start_url': '/',
+        'scope': '/',
+        'display': 'standalone',
+        'background_color': '#0b1120',
+        'theme_color': '#0d6efd',
+        'lang': 'es-AR',
+        'icons': [
+            {'src': static('pwa/icon-192.png'), 'sizes': '192x192', 'type': 'image/png'},
+            {'src': static('pwa/icon-512.png'), 'sizes': '512x512', 'type': 'image/png'},
+            {'src': static('pwa/icon-maskable-512.png'), 'sizes': '512x512', 'type': 'image/png', 'purpose': 'maskable'},
+        ],
+    }
+    r = JsonResponse(datos, json_dumps_params={'ensure_ascii': False})
+    r['Content-Type'] = 'application/manifest+json'
+    return r
+
+
+def service_worker(request):
+    """Service worker mínimo. No guarda nada en caché: el sistema siempre trabaja con datos en vivo
+    (ventas, stock, mesas). Solo existe para que el navegador permita instalar la app."""
+    from django.http import HttpResponse
+    js = (
+        "self.addEventListener('install', () => self.skipWaiting());\n"
+        "self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));\n"
+        "self.addEventListener('fetch', () => {});\n"
+    )
+    r = HttpResponse(js, content_type='application/javascript')
+    r['Service-Worker-Allowed'] = '/'
+    r['Cache-Control'] = 'no-cache'
+    return r

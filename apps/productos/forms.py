@@ -46,12 +46,32 @@ class ProveedorForm(forms.ModelForm):
         }
 
 class ProductoForm(forms.ModelForm):
+    estacion_impresion = forms.ChoiceField(
+        required=False, label="Impresora de comanda",
+        widget=forms.Select(attrs={'class': 'form-select'}),
+        help_text="Dónde sale la comanda cuando se pide este producto en el salón.",
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        opciones = [('', 'Según el rubro (por defecto)'), (Producto.NO_IMPRIMIR, 'No imprimir comanda')]
+        for imp in Impresora.objects.filter(activa=True):
+            opciones.append((imp.clave_estacion, f"{imp.nombre} ({imp.clave_estacion})"))
+        actual = self.instance.estacion_impresion if self.instance and self.instance.pk else None
+        if actual and actual not in [o[0] for o in opciones]:   # una impresora que ya no existe: no la perdemos
+            opciones.append((actual, f"{actual} (no está en Impresoras)"))
+        self.fields['estacion_impresion'].choices = opciones
+
+    def clean_estacion_impresion(self):
+        return self.cleaned_data.get('estacion_impresion') or None
+
     class Meta:
         model = Producto
         fields = [
             'codigo_barra', 
             'nombre', 
             'categoria', 
+            'estacion_impresion',
             'proveedor',
             'precio_costo', 
             'precio_venta', 

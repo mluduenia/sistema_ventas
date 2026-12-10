@@ -21,7 +21,7 @@
     <!-- Ajuste masivo -->
     <div class="card border-0 shadow-sm mb-3">
         <div class="card-body">
-            <form method="POST" class="row g-2 align-items-end" onsubmit="return confirm('Esto carga precios para TODOS los productos activos. ¿Continuar?');">
+            <form method="POST" class="row g-2 align-items-end" data-confirm="Esto carga precios para TODOS los productos activos. ¿Continuar?" data-confirm-tipo="warning">
                 {% csrf_token %}
                 <input type="hidden" name="accion" value="ajuste">
                 <input type="hidden" name="volver" value="{{ querystring }}">

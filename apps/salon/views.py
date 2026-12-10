@@ -334,7 +334,7 @@ def mesa(request, pk):
         'categorias': Categoria.objects.all().order_by('nombre'),
         'hay_sin_rubro': Producto.objects.filter(activo=True, categoria__isnull=True).exists(),
         'puede_cobrar': servicios.puede_cobrar(request.user),
-        'cocina': _cocina_activa(),
+        'cocina': True,
     })
 
 
@@ -347,11 +347,6 @@ def _cuenta_cambio(cuenta):
     if cuenta.estado == Cuenta.PRECUENTA and cuenta.precuenta_impresa_en:
         cuenta.precuenta_impresa_en = None
         cuenta.save(update_fields=['precuenta_impresa_en'])
-
-
-def _cocina_activa():
-    config = EmpresaConfig.objects.first()
-    return bool(config and config.modulo_cocina)
 
 
 def _json_cuenta(cuenta):
@@ -423,6 +418,16 @@ def cuenta_item(request, pk, item_id):
     d = _body(request)
     accion = d.get('accion')
     enviado = bool(item.enviado_cocina_en)
+    try:
+        pedida = int(d.get('cantidad'))
+    except (TypeError, ValueError):
+        pedida = None
+    baja = accion in ('menos', 'quitar') or (accion == 'set' and pedida is not None and pedida < item.cantidad)
+    if baja and servicios.cuenta_bloqueada_para(request.user, cuenta):
+        return JsonResponse({'ok': False, 'error': 'La precuenta ya se imprimió. Solo el cajero puede quitar o bajar pedidos.'}, status=403)
+    if baja:
+        registrar_log(request, 'DELETE', f"Mesa {cuenta.mesa.etiqueta}: se quitó/bajó {item.producto.nombre} (tenía {item.cantidad}"
+                      f"{', ya enviado a cocina' if enviado else ''})", modelo='Cuenta', objeto_id=cuenta.pk)
     # Lo que ya salió a cocina solo lo pueden tocar quienes cobran (evita "se perdió" un plato).
     if enviado and accion in ('menos', 'quitar') and not servicios.puede_cobrar(request.user):
         return JsonResponse({'ok': False, 'error': 'Ese pedido ya salió a cocina. Pedile al cajero que lo quite.'}, status=403)
@@ -482,10 +487,14 @@ def cuenta_anular(request, pk):
     if cuenta.items.exists() and not servicios.puede_cobrar(request.user):
         messages.error(request, 'Esta cuenta tiene pedidos. Solo el cajero puede anularla.')
         return redirect('salon:mesa', pk=cuenta.mesa_id)
+    if servicios.cuenta_bloqueada_para(request.user, cuenta):
+        messages.error(request, 'La precuenta ya se imprimió. Solo el cajero puede anular la cuenta.')
+        return redirect('salon:mesa', pk=cuenta.mesa_id)
+    detalle = '; '.join(f"{i.cantidad} x {i.producto.nombre}" for i in cuenta.items.select_related('producto')) or 'sin pedidos'
     cuenta.estado = Cuenta.ANULADA
     cuenta.cerrada_en = timezone.now()
     cuenta.save(update_fields=['estado', 'cerrada_en'])
-    registrar_log(request, 'DELETE', f"Anulación de cuenta de {cuenta.mesa.etiqueta}", modelo='Cuenta', objeto_id=cuenta.pk)
+    registrar_log(request, 'DELETE', f"Anulación de cuenta de {cuenta.mesa.etiqueta} ({detalle})", modelo='Cuenta', objeto_id=cuenta.pk)
     messages.success(request, f"Mesa {cuenta.mesa.etiqueta} liberada.")
     return redirect('ventas:salon')
 
@@ -539,8 +548,41 @@ def cuenta_pedir_precuenta(request, pk):
         cuenta.precuenta_pedida_por = request.user
         cuenta.precuenta_impresa_en = None
         cuenta.save(update_fields=['estado', 'precuenta_pedida_en', 'precuenta_pedida_por', 'precuenta_impresa_en'])
-        messages.success(request, 'Precuenta pedida. El cajero la va a imprimir.')
+        # Sale sola en la impresora de ticket (sin pasos intermedios).
+        res = _imprimir_precuenta(cuenta)
+        if res == 'impresa':
+            messages.success(request, 'Precuenta impresa. Ya podés llevarla a la mesa.')
+        else:
+            messages.warning(request, 'No hay una impresora de ticket conectada en el servidor: la precuenta quedó en la cola de '
+                                      'impresión y sale en cuanto una PC con impresora la tome.')
     return redirect('salon:mesa', pk=cuenta.mesa_id)
+
+
+def _imprimir_precuenta(cuenta):
+    """Imprime la precuenta en la estación 'ticket' del gestor del servidor; si no se puede, la deja en la cola.
+    Devuelve 'impresa' o 'encolada'."""
+    texto = servicios.texto_precuenta(cuenta, EmpresaConfig.objects.first())
+    if servicios.imprimir_en_servidor(texto, 'ticket'):
+        cuenta.precuenta_impresa_en = timezone.now()
+        cuenta.save(update_fields=['precuenta_impresa_en'])
+        return 'impresa'
+    TrabajoImpresion.objects.create(cuenta=cuenta, estacion='ticket', contenido=texto)
+    return 'encolada'
+
+
+@login_required
+@require_POST
+def cuenta_precuenta_reimprimir(request, pk):
+    """Vuelve a sacar la precuenta (cualquiera que opere el salón): impresora del servidor o, si no hay, cola."""
+    r = _acceso_operar(request, ajax=True)
+    if r:
+        return r
+    cuenta = _cuenta_abierta(pk)
+    if not cuenta:
+        return JsonResponse({'ok': False, 'error': 'La cuenta ya no está abierta.'}, status=404)
+    if cuenta.estado != Cuenta.PRECUENTA:
+        return JsonResponse({'ok': False, 'error': 'Primero hay que pedir la precuenta.'}, status=400)
+    return JsonResponse({'ok': True, 'resultado': _imprimir_precuenta(cuenta)})
 
 
 @login_required
@@ -551,6 +593,9 @@ def cuenta_reabrir(request, pk):
     if r:
         return r
     cuenta = _cuenta_abierta(pk)
+    if cuenta and servicios.cuenta_bloqueada_para(request.user, cuenta):
+        messages.error(request, 'La precuenta ya se imprimió. Solo el cajero puede cancelarla.')
+        return redirect('salon:mesa', pk=cuenta.mesa_id)
     if cuenta and cuenta.estado == Cuenta.PRECUENTA:
         cuenta.estado = Cuenta.ABIERTA
         cuenta.precuenta_impresa_en = None
@@ -638,14 +683,12 @@ def cuenta_enviar_cocina(request, pk):
     r = _acceso_operar(request, ajax=True)
     if r:
         return r
-    if not _cocina_activa():
-        return JsonResponse({'ok': False, 'error': 'El módulo de cocina no está activado.'}, status=400)
     cuenta = _cuenta_abierta(pk)
     if not cuenta:
         return JsonResponse({'ok': False, 'error': 'La cuenta ya no está abierta.'}, status=404)
     ahora = timezone.now()
     with transaction.atomic():
-        nuevos = list(cuenta.items.select_for_update().select_related('producto__categoria').filter(enviado_cocina_en__isnull=True))
+        nuevos = list(cuenta.items.select_for_update(of=('self',)).select_related('producto__categoria').filter(enviado_cocina_en__isnull=True))
         if not nuevos:
             return JsonResponse({'ok': False, 'error': 'No hay pedidos nuevos para enviar.'}, status=400)
         grupos, creados = {}, []
@@ -703,5 +746,11 @@ def cola_pendientes(request):
 @login_required
 @require_POST
 def cola_marcar(request, pk):
-    TrabajoImpresion.objects.filter(pk=pk, impreso_en__isnull=True).update(impreso_en=timezone.now())
+    ahora = timezone.now()
+    t = TrabajoImpresion.objects.select_related('cuenta').filter(pk=pk, impreso_en__isnull=True).first()
+    if t:
+        TrabajoImpresion.objects.filter(pk=t.pk).update(impreso_en=ahora)
+        c = t.cuenta
+        if t.estacion == 'ticket' and c and c.estado == Cuenta.PRECUENTA and not c.precuenta_impresa_en:
+            Cuenta.objects.filter(pk=c.pk).update(precuenta_impresa_en=ahora)   # la precuenta ya salió
     return JsonResponse({'ok': True})

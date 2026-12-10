@@ -236,7 +236,7 @@ document.querySelectorAll('.btn-descartar-alerta').forEach(btn => {
     }
     $('acc-editar').addEventListener('click', () => modo(true));
     $('acc-cancelar').addEventListener('click', () => location.reload());
-    $('acc-restablecer').addEventListener('click', () => { if (confirm('¿Volver al orden original?')) enviar({restablecer: true}); });
+    $('acc-restablecer').addEventListener('click', async () => { if (await confirmAsync('¿Volver al orden original?', {tipo: 'primary'})) enviar({restablecer: true}); });
     $('acc-guardar').addEventListener('click', () => {
         const items = [...lista.querySelectorAll('.acceso-item')];
         enviar({orden: items.map(i => i.dataset.clave), ocultos: items.filter(i => i.classList.contains('oculto')).map(i => i.dataset.clave)});

@@ -67,7 +67,7 @@
                                         </a>
                                         {% if not imp.es_por_defecto %}
                                         <form method="POST" action="{% url 'configuracion:eliminar_impresora' imp.id %}" class="d-inline"
-                                              onsubmit="return confirm('¿Eliminar la impresora {{ imp.nombre }}?');">
+                                              data-confirm="¿Eliminar la impresora {{ imp.nombre|escape }}?">
                                             {% csrf_token %}
                                             <button type="submit" class="btn btn-sm btn-outline-danger" title="Eliminar">
                                                 <i class="fas fa-trash"></i>

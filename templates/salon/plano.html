@@ -243,17 +243,17 @@
             try {
                 const r = await fetch('/salon/cuenta/' + id + '/precuenta/texto/'); const j = await r.json();
                 if (!j.ok) { alert(j.error || 'No se pudo armar la precuenta.'); btn.disabled = false; return; }
-                // 1) gestor de impresión de esta PC; 2) el del servidor; 3) página para imprimir con el navegador
+                // 1) gestor de impresión de esta PC; 2) impresora del servidor o, si no hay, cola de impresión
+                let local = true;
                 try {
                     const pr = await fetch('http://127.0.0.1:8085/print', {method: 'POST', headers: {'Content-Type': 'application/json'},
                         body: JSON.stringify({contenido: j.texto, tipo: 'ticket', cortar: true, modo: 'texto'})});
                     if (!pr.ok) throw new Error('local');
                 } catch (e) {
-                    const sv = await fetch('/salon/cuenta/' + id + '/precuenta/servidor/', {method: 'POST', headers: {'X-CSRFToken': CSRF}})
-                        .then(r => r.json()).catch(() => ({impresa: false}));
-                    if (!sv.impresa) window.open('/salon/cuenta/' + id + '/precuenta/pantalla/', '_blank');
+                    local = false;
+                    await fetch('/salon/cuenta/' + id + '/precuenta/reimprimir/', {method: 'POST', headers: {'X-CSRFToken': CSRF}});
                 }
-                await fetch('/salon/cuenta/' + id + '/precuenta/impresa/', {method: 'POST', headers: {'X-CSRFToken': CSRF}});
+                if (local) await fetch('/salon/cuenta/' + id + '/precuenta/impresa/', {method: 'POST', headers: {'X-CSRFToken': CSRF}});
                 location.reload();
             } catch (e) { alert('Error de conexión.'); btn.disabled = false; }
         });

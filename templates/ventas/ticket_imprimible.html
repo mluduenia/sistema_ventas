@@ -95,6 +95,7 @@
 <!-- ===================================================== -->
 <pre id="ticket-escpos" style="display:none;">{{ ticket_texto }}</pre>
 
+<script src="{% static 'js/dialogos.js' %}"></script>
 <script>
     // =========================================================
     // IMPRESIÓN SILENCIOSA - Manda TEXTO PLANO al servicio local
@@ -116,9 +117,10 @@
 
         // 2. Si no está disponible, ofrecer la impresión tradicional
         if (!disponible) {
-            if (confirm(
+            if (await window.confirmAsync(
                 '⚠️ Servicio de impresión no disponible.\n\n' +
-                '¿Querés usar la impresión tradicional del navegador?'
+                '¿Querés usar la impresión tradicional del navegador?',
+                {tipo: 'primary', textoAceptar: 'Usar impresión del navegador'}
             )) {
                 window.print();
             }

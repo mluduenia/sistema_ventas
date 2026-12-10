@@ -131,3 +131,17 @@ class ListasPrecioTests(TestCase):
         self.assertFalse(ListaPrecio.objects.exists())
         self.assertFalse(PrecioProducto.objects.exists())
         self.assertTrue(Producto.objects.filter(pk=self.p1.pk).exists())
+
+
+class ProductoEstacionFormTests(TestCase):
+    def test_opciones_y_guardado(self):
+        from apps.configuracion.models import Impresora
+        from .forms import ProductoForm
+        Impresora.objects.create(nombre='Barra', clave_estacion='barra', activa=True)
+        f = ProductoForm()
+        claves = [c[0] for c in f.fields['estacion_impresion'].choices]
+        self.assertEqual(claves[:2], ['', 'NINGUNA'])
+        self.assertIn('barra', claves)
+        p = Producto.objects.create(nombre='Soda', precio_venta=1, estacion_impresion='barra')
+        self.assertIn('barra', [c[0] for c in ProductoForm(instance=p).fields['estacion_impresion'].choices])
+        self.assertIsNone(ProductoForm().fields['estacion_impresion'].clean('') or None)

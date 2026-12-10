@@ -181,7 +181,7 @@ class OperacionBase(SalonBase):
     def setUp(self):
         super().setUp()
         User = get_user_model()
-        self.mozo = User.objects.create_user(username='mozo', password='x', rol='vendedor')
+        self.mozo = User.objects.create_user(username='mozo', password='x', rol='mozo')
         self.cajero_u = User.objects.create_user(username='cajero2', password='x', rol='cajero')
         self.salon = Salon.objects.create(nombre='Principal', sucursal=self.suc)
         self.zona = Zona.objects.create(salon=self.salon, nombre='Ventana')
@@ -443,12 +443,35 @@ class CocinaTests(OperacionBase):
         self._post(reverse('salon:cuenta_enviar_cocina', args=[c.pk]))
         self.assertIn('SIN SAL', TrabajoImpresion.objects.get().contenido)
 
-    def test_modulo_cocina_apagado(self):
+    def test_el_salon_comanda_aunque_el_modulo_cocina_este_apagado(self):
         self.config.modulo_cocina = False
         self.config.save()
         c = self._abrir()
         self._agregar(c, self.cerveza)
-        self.assertEqual(self._post(reverse('salon:cuenta_enviar_cocina', args=[c.pk])).status_code, 400)
+        self.assertTrue(self._post(reverse('salon:cuenta_enviar_cocina', args=[c.pk])).json()['ok'])
+        html = self.client.get(reverse('salon:mesa', args=[self.mesa.pk])).content.decode()
+        self.assertIn('Enviar a cocina', html)
+
+    def test_impresora_elegida_en_el_producto_manda_sobre_el_rubro(self):
+        self.cerveza.estacion_impresion = 'barra2'      # el rubro dice 'bebidas', el producto dice 'barra2'
+        self.cerveza.save()
+        gaseosa = Producto.objects.create(nombre='Gaseosa', categoria=self.cat_coc, precio_venta=900,
+                                          estacion_impresion=Producto.NO_IMPRIMIR)   # no sale comanda
+        c = self._abrir()
+        self._agregar(c, self.cerveza, gaseosa, self.milanesa)
+        r = self._post(reverse('salon:cuenta_enviar_cocina', args=[c.pk]))
+        self.assertEqual(r.json()['comandas'], 2)
+        self.assertEqual(sorted(TrabajoImpresion.objects.values_list('estacion', flat=True)), ['barra2', 'comanda'])
+        self.assertFalse(c.items.filter(enviado_cocina_en__isnull=True).exists())   # la gaseosa queda como "enviada"
+
+    def test_estacion_comanda_reglas(self):
+        p = Producto.objects.create(nombre='X', categoria=self.cat_coc, precio_venta=1)
+        self.assertEqual(p.estacion_comanda(), 'comanda')            # hereda del rubro
+        p.estacion_impresion = 'barra'
+        self.assertEqual(p.estacion_comanda(), 'barra')              # propio
+        p.estacion_impresion = Producto.NO_IMPRIMIR
+        self.assertIsNone(p.estacion_comanda())                      # no imprime
+        self.assertEqual(Producto(nombre='Y').estacion_comanda(), 'comanda')   # sin rubro
 
     def test_cola_entrega_una_vez_y_se_marca(self):
         c = self._abrir()
@@ -692,3 +715,57 @@ class BuscadorProductosTests(OperacionBase):
         r = self._post(reverse('salon:cuenta_agregar', args=[c.pk]), {'producto_id': self.cerveza.pk, 'cantidad': 1})
         self.assertTrue(r.json()['ok'])
         self.assertEqual(c.items.count(), 1)
+
+
+class MozoAntifraudeTests(OperacionBase):
+    """El mozo no puede 'borrar' lo que el cliente ya vio en la precuenta ni anular una mesa con plata."""
+
+    def _con_precuenta_impresa(self):
+        c = self._abrir(self.mozo)
+        self._post(reverse('salon:cuenta_agregar', args=[c.pk]), {'producto_id': self.cerveza.pk, 'cantidad': 2})
+        self.client.post(reverse('salon:cuenta_pedir_precuenta', args=[c.pk]))
+        self.client.force_login(self.cajero_u)
+        self.client.post(reverse('salon:cuenta_precuenta_impresa', args=[c.pk]))
+        self.client.force_login(self.mozo)
+        return c
+
+    def test_mozo_opera_el_salon_pero_no_cobra(self):
+        self.client.force_login(self.mozo)
+        self.assertEqual(self.client.get(reverse('ventas:salon')).status_code, 200)
+        self.assertEqual(self.client.get(reverse('ventas:pos')).status_code, 302)
+
+    def test_mozo_no_anula_cuenta_con_pedidos(self):
+        c = self._abrir(self.mozo)
+        self._post(reverse('salon:cuenta_agregar', args=[c.pk]), {'producto_id': self.cerveza.pk})
+        self.client.post(reverse('salon:cuenta_anular', args=[c.pk]))
+        c.refresh_from_db()
+        self.assertEqual(c.estado, 'ABIERTA')
+
+    def test_con_precuenta_impresa_el_mozo_no_quita_ni_baja_ni_reabre_ni_anula(self):
+        c = self._con_precuenta_impresa()
+        it = c.items.get()
+        for datos in ({'accion': 'quitar'}, {'accion': 'menos'}, {'accion': 'set', 'cantidad': 1}):
+            r = self._post(reverse('salon:cuenta_item', args=[c.pk, it.pk]), datos)
+            self.assertEqual(r.status_code, 403, datos)
+        self.client.post(reverse('salon:cuenta_reabrir', args=[c.pk]))
+        self.client.post(reverse('salon:cuenta_anular', args=[c.pk]))
+        c.refresh_from_db()
+        self.assertEqual(c.estado, 'PRECUENTA')
+        it.refresh_from_db()
+        self.assertEqual(it.cantidad, 2)
+
+    def test_con_precuenta_impresa_el_mozo_si_puede_sumar(self):
+        c = self._con_precuenta_impresa()
+        it = c.items.get()
+        r = self._post(reverse('salon:cuenta_item', args=[c.pk, it.pk]), {'accion': 'set', 'cantidad': 3})
+        self.assertTrue(r.json()['ok'])
+
+    def test_el_cajero_si_puede_y_queda_registrado(self):
+        c = self._con_precuenta_impresa()
+        it = c.items.get()
+        self.client.force_login(self.cajero_u)
+        r = self._post(reverse('salon:cuenta_item', args=[c.pk, it.pk]), {'accion': 'menos'})
+        self.assertTrue(r.json()['ok'])
+        self.client.post(reverse('salon:cuenta_anular', args=[c.pk]))
+        c.refresh_from_db()
+        self.assertEqual(c.estado, 'ANULADA')

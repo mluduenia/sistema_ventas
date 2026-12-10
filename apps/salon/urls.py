@@ -19,6 +19,7 @@ urlpatterns = [
     path('cuenta/<int:pk>/precuenta/reabrir/', views.cuenta_reabrir, name='cuenta_reabrir'),
     path('cuenta/<int:pk>/precuenta/texto/', views.cuenta_precuenta_texto, name='cuenta_precuenta_texto'),
     path('cuenta/<int:pk>/precuenta/pantalla/', views.cuenta_precuenta_pantalla, name='cuenta_precuenta_pantalla'),
+    path('cuenta/<int:pk>/precuenta/reimprimir/', views.cuenta_precuenta_reimprimir, name='cuenta_precuenta_reimprimir'),
     path('cuenta/<int:pk>/precuenta/servidor/', views.cuenta_precuenta_servidor, name='cuenta_precuenta_servidor'),
     path('cuenta/<int:pk>/precuenta/impresa/', views.cuenta_precuenta_impresa, name='cuenta_precuenta_impresa'),
     # --- cocina ---

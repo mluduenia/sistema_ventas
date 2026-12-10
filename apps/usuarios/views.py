@@ -8,6 +8,7 @@ from django.db.models import Q
 from functools import wraps
 from django.core.cache import cache
 from django.utils import timezone
+from .roles import roles_disponibles
 from datetime import timedelta
 import time
 
@@ -218,7 +219,7 @@ def crear_usuario_view(request):
                 messages.error(request, err)
             return render(request, 'usuarios/crear_usuario.html', {
                 'form_data': request.POST,
-                'roles_disponibles': Usuario.ROLES,
+                'roles_disponibles': roles_disponibles(Usuario.ROLES),
                 'sucursales': Sucursal.objects.filter(activa=True).order_by('nombre'),
             })
 
@@ -244,12 +245,12 @@ def crear_usuario_view(request):
             messages.error(request, f'Error al crear el usuario: {str(e)}')
             return render(request, 'usuarios/crear_usuario.html', {
                 'form_data': request.POST,
-                'roles_disponibles': Usuario.ROLES,
+                'roles_disponibles': roles_disponibles(Usuario.ROLES),
                 'sucursales': Sucursal.objects.filter(activa=True).order_by('nombre'),
             })
 
     context = {
-        'roles_disponibles': Usuario.ROLES,
+        'roles_disponibles': roles_disponibles(Usuario.ROLES),
         'sucursales': Sucursal.objects.filter(activa=True).order_by('nombre'),
     }
     return render(request, 'usuarios/crear_usuario.html', context)
@@ -300,7 +301,7 @@ def editar_usuario_view(request, usuario_id):
                 messages.error(request, err)
             return render(request, 'usuarios/editar_usuario.html', {
                 'usuario_obj': usuario,
-                'roles_disponibles': Usuario.ROLES,
+                'roles_disponibles': roles_disponibles(Usuario.ROLES, usuario.rol),
                 'sucursales': Sucursal.objects.filter(activa=True).order_by('nombre'),
             })
 
@@ -324,7 +325,7 @@ def editar_usuario_view(request, usuario_id):
 
     context = {
         'usuario_obj': usuario,
-        'roles_disponibles': Usuario.ROLES,
+        'roles_disponibles': roles_disponibles(Usuario.ROLES, usuario.rol),
         'sucursales': Sucursal.objects.filter(activa=True).order_by('nombre'),
     }
     return render(request, 'usuarios/editar_usuario.html', context)

@@ -101,15 +101,13 @@
                         <button type="submit" class="btn btn-warning fw-bold w-100"><i class="fas fa-receipt me-1"></i> Pedir precuenta</button>
                     </form>
                     {% else %}
-                    {% if puede_cobrar %}
-                    <button type="button" class="btn btn-warning fw-bold" id="btn_precuenta"><i class="fas fa-print me-1"></i> Imprimir precuenta</button>
-                    {% endif %}
+                    <button type="button" class="btn btn-warning fw-bold" id="btn_precuenta"><i class="fas fa-print me-1"></i> Reimprimir precuenta</button>
                     <form method="post" action="{% url 'salon:cuenta_reabrir' cuenta.id %}">
                         {% csrf_token %}
                         <button type="submit" class="btn btn-outline-secondary btn-sm w-100">Cancelar pedido de precuenta</button>
                     </form>
                     {% endif %}
-                    <form method="post" action="{% url 'salon:cuenta_anular' cuenta.id %}" onsubmit="return confirm('¿Anular la cuenta y liberar la mesa?');">
+                    <form method="post" action="{% url 'salon:cuenta_anular' cuenta.id %}" data-confirm="¿Anular la cuenta y liberar la mesa?">
                         {% csrf_token %}
                         <button type="submit" class="btn btn-outline-danger btn-sm w-100"><i class="fas fa-ban me-1"></i> Anular cuenta / liberar mesa</button>
                     </form>
@@ -177,7 +175,7 @@
         const id = b.closest('tr').dataset.id; let acc = b.dataset.acc, extra = {};
         if (acc === 'nota') {
             const actual = b.closest('tr').querySelector('.fst-italic');
-            const n = prompt('Aclaración para este pedido (ej: sin cebolla):', actual ? actual.textContent : '');
+            const n = await promptAsync('Aclaración para este pedido (ej: sin cebolla):', actual ? actual.textContent : '');
             if (n === null) return; extra.nota = n;
         }
         const c = await post(URL_ITEM + id + '/', Object.assign({accion: acc}, extra)); if (c) pintar(c);
@@ -246,20 +244,13 @@
     const bp = $('btn_precuenta');
     if (bp) bp.addEventListener('click', async () => {
         bp.disabled = true;
-        const r = await fetch("{% url 'salon:cuenta_precuenta_texto' cuenta.id %}"); const j = await r.json();
-        if (!j.ok) { aviso(j.error); bp.disabled = false; return; }
-        // 1) gestor de impresión de esta PC; 2) el del servidor; 3) página para imprimir con el navegador
-        try {
-            const pr = await fetch('http://127.0.0.1:8085/print', {method: 'POST', headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({contenido: j.texto, tipo: 'ticket', cortar: true, modo: 'texto'})});
-            if (!pr.ok) throw new Error('local');
-        } catch (e) {
-            const sv = await fetch("{% url 'salon:cuenta_precuenta_servidor' cuenta.id %}", {method: 'POST', headers: {'X-CSRFToken': CSRF}})
-                .then(r => r.json()).catch(() => ({impresa: false}));
-            if (!sv.impresa) window.open("{% url 'salon:cuenta_precuenta_pantalla' cuenta.id %}", '_blank');
-        }
-        await fetch("{% url 'salon:cuenta_precuenta_impresa' cuenta.id %}", {method: 'POST', headers: {'X-CSRFToken': CSRF}});
-        $('txt_precuenta').textContent = 'Precuenta impresa. Falta cobrar.'; bp.disabled = false;
+        const r = await fetch("{% url 'salon:cuenta_precuenta_reimprimir' cuenta.id %}", {method: 'POST', headers: {'X-CSRFToken': CSRF}});
+        const j = await r.json().catch(() => ({ok: false, error: 'Respuesta inválida.'}));
+        bp.disabled = false;
+        if (!j.ok) { aviso(j.error); return; }
+        aviso('');
+        $('txt_precuenta').textContent = j.resultado === 'impresa' ? 'Precuenta impresa. Falta cobrar.' : 'Precuenta en cola de impresión (no hay impresora de ticket en el servidor).';
+        $('estado_precuenta').classList.remove('d-none');
     });
 
     refrescar();

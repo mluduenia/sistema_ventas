@@ -134,8 +134,7 @@ def enviar_comandas_por_estacion(venta):
     # 1. Agrupamos los ítems por la estación de su categoría
     grupos = {}
     for det in venta.detalles.all():
-        categoria = det.producto.categoria
-        estacion = getattr(categoria, 'estacion_impresion', 'comanda') if categoria else 'comanda'
+        estacion = det.producto.estacion_comanda()
         
         if not estacion:
             continue 

@@ -209,3 +209,40 @@ class PersonalizarAccesosTests(TestCase):
         base = [a['clave'] for a in self.client.get(reverse('core:dashboard')).context['accesos']]
         PreferenciaAccesos.objects.create(usuario=self.u1, orden=base[1:], ocultos=[])
         self.assertEqual([a['clave'] for a in self.client.get(reverse('core:dashboard')).context['accesos']], base[1:] + [base[0]])
+
+
+class MozoMenuTests(TestCase):
+    def test_mozo_ve_solo_el_salon(self):
+        cfg = EmpresaConfig.objects.first() or EmpresaConfig.objects.create()
+        cfg.modulo_salon = True
+        cfg.save()
+        mozo = get_user_model().objects.create_user(username='moz', password='x', rol='mozo')
+        self.client.force_login(mozo)
+        r = self.client.get(reverse('core:dashboard'))
+        self.assertEqual([a['titulo'] for a in r.context['accesos']], ['Salón'])
+        html = self.client.get(reverse('ventas:salon')).content.decode()
+        self.assertIn('Salón', html)
+        self.assertNotIn('Punto de Venta', html)
+        self.assertNotIn('Historial de Ventas', html)
+
+
+class SinDialogosNativosTests(TestCase):
+    """No deben volver a aparecer los confirm()/prompt() feos del navegador en las pantallas."""
+
+    PERMITIDOS = {
+        'templates/base.html': 1,                  # fallback de confirmAsync si faltara el modal
+        'templates/ventas/cerrar_caja.html': 1,    # fallback si no existe confirmAsync
+    }
+
+    def test_no_hay_confirm_ni_prompt_nativos(self):
+        import re
+        from pathlib import Path
+        raiz = Path(__file__).resolve().parents[2]
+        patron = re.compile(r'(?<![\w.])(?:window\.)?(?:confirm|prompt)\(')
+        malos = []
+        for p in (raiz / 'templates').rglob('*.html'):
+            rel = p.relative_to(raiz).as_posix()
+            n = len(patron.findall(p.read_text(encoding='utf-8', errors='ignore')))
+            if n > self.PERMITIDOS.get(rel, 0):
+                malos.append((rel, n))
+        self.assertEqual(malos, [])
